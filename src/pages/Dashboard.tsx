@@ -13,6 +13,8 @@ interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
   matchReasons: string[];
   eligibilityRules: EligibilityRule;
+  mayQualify: boolean;
+  labels: string[];
 }
 
 interface AppliedScholarship {
@@ -66,7 +68,10 @@ export default function Dashboard() {
 
   // Applied scholarships are tracked but shouldn't clutter the "still deciding"
   // list — they live in their own Applied section instead.
-  const openMatches = matched.filter(m => !appliedIds.has(m.id));
+  const openMatches = matched.filter(m => !appliedIds.has(m.id) && !m.mayQualify);
+  // Eligible on paper but depends on something we can't verify (disability,
+  // income, LGBTQ+...). Shown separately and never counted in the $ total.
+  const mayMatches = matched.filter(m => !appliedIds.has(m.id) && m.mayQualify);
   const totalAvailable = openMatches.reduce((s, m) => s + (m.award_amount || 0), 0);
   const strongMatches = openMatches.filter(m => m.matchPercentage >= 80).length;
   const animatedTotal = useCounter(totalAvailable, 1600, revealed);
@@ -162,6 +167,8 @@ export default function Dashboard() {
         matchPercentage: result.score,
         matchReasons: result.pass.map(r => `pass:${r}`),
         eligibilityRules: rules,
+        mayQualify: result.mayQualify,
+        labels: result.labels,
       } as MatchedScholarship;
     })
     .filter((s): s is MatchedScholarship => s !== null)
@@ -264,6 +271,95 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  const renderCard = (s: MatchedScholarship, i: number) => (
+                    <div
+                      key={s.id}
+                      className={`ev-card-light dc${s.matchPercentage >= 80 ? ' winner' : ''}`}
+                      style={{ animationDelay: `${0.12 + i * 0.05}s` }}
+                    >
+                      <div className="dc-top">
+                        <div className="dc-name">{s.name}</div>
+                        <div className={`ev-badge ${s.matchPercentage >= 80 ? 'ev-badge-success' : 'ev-badge-gold'}`}>{s.matchPercentage}%</div>
+                      </div>
+                      <div className="dc-provider">{s.provider}</div>
+                      {s.labels.length > 0 && (
+                        <div style={{display:'flex',flexWrap:'wrap',gap:'0.3rem',marginBottom:'0.5rem'}}>
+                          {s.labels.map(l => (
+                            <span key={l} style={{fontSize:'0.66rem',fontWeight:700,color:'var(--ev-gold-600)',background:'var(--ev-gold-soft)',padding:'0.16rem 0.55rem',borderRadius:'99px'}}>{l}</span>
+                          ))}
+                        </div>
+                      )}
+                      {(s as any).apply_type === 'direct_form' ? (
+                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-success)',background:'var(--ev-success-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
+                          ✓ Direct Apply
+                        </div>
+                      ) : (s as any).apply_type === 'account_required' ? (
+                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-gold-600)',background:'var(--ev-gold-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
+                          🔑 Account Required
+                        </div>
+                      ) : null}
+                      <div className="dc-meta">
+                        <span className="dc-amt">${s.award_amount?.toLocaleString()}</span>
+                        <span className="dc-date">
+                          <Calendar size={12} />
+                          {s.deadline ? new Date(s.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
+                        </span>
+                      </div>
+                      <div className="dc-bar">
+                        <div className="dc-bar-fill" style={{ width: `${s.matchPercentage}%`, background: s.matchPercentage >= 80 ? 'var(--ev-success)' : 'var(--ev-gold)' }} />
+                      </div>
+                      <div className="dc-reasons">
+                        {s.matchReasons.map((r, ri) => {
+                          const pass = r.startsWith('pass:');
+                          const text = r.replace(/^pass:|^fail:/, '');
+                          return (
+                            <div key={ri} className={`dc-reason ${pass ? 'pass' : 'fail'}`}>{pass ? '✓' : '✗'} {text}</div>
+                          );
+                        })}
+                      </div>
+                      {s.matchPercentage >= 80 ? (
+                        <a className="ev-btn ev-btn-dark ev-btn-block dc-apply" href={s.application_url} target="_blank" rel="noopener noreferrer">
+                          Apply on External Site <ExternalLink size={13} />
+                        </a>
+                      ) : (
+                        <>
+                          <button
+                            className="ev-btn ev-btn-outline-light ev-btn-block dc-view"
+                            onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
+                          >
+                            {expandedId === s.id ? <>Hide Details <ChevronUp size={13} /></> : <>View Details <ChevronDown size={13} /></>}
+                          </button>
+                          {expandedId === s.id && s.application_url && (
+                            <a
+                              className="ev-btn ev-btn-dark ev-btn-block dc-apply"
+                              href={s.application_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ marginTop: '0.5rem' }}
+                            >
+                              Visit Application Site <ExternalLink size={13} />
+                            </a>
+                          )}
+                        </>
+                      )}
+                      {(s as any).apply_notes && (
+                        <div style={{display:'flex',gap:'0.35rem',fontSize:'0.67rem',color:'var(--ev-ink-faint)',lineHeight:1.45,marginTop:'0.3rem',marginBottom:'0.1rem'}}>
+                          <span style={{flexShrink:0,opacity:0.65}}>ℹ</span>
+                          <span>{(s as any).apply_notes}</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className="dc-mark-applied"
+                        onClick={() => handleMarkApplied(s)}
+                        disabled={markingId === s.id}
+                      >
+                        {markingId === s.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                        Mark as Applied
+                      </button>
+                    </div>
+  );
 
   return (
     <>
@@ -489,88 +585,17 @@ export default function Dashboard() {
               <>
                 <div className="dash-section-label">Your matches — sorted by best fit</div>
                 <div className="dash-grid">
-                  {openMatches.map((s, i) => (
-                    <div
-                      key={s.id}
-                      className={`ev-card-light dc${s.matchPercentage >= 80 ? ' winner' : ''}`}
-                      style={{ animationDelay: `${0.12 + i * 0.05}s` }}
-                    >
-                      <div className="dc-top">
-                        <div className="dc-name">{s.name}</div>
-                        <div className={`ev-badge ${s.matchPercentage >= 80 ? 'ev-badge-success' : 'ev-badge-gold'}`}>{s.matchPercentage}%</div>
-                      </div>
-                      <div className="dc-provider">{s.provider}</div>
-                      {(s as any).apply_type === 'direct_form' ? (
-                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-success)',background:'var(--ev-success-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
-                          ✓ Direct Apply
-                        </div>
-                      ) : (s as any).apply_type === 'account_required' ? (
-                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-gold-600)',background:'var(--ev-gold-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
-                          🔑 Account Required
-                        </div>
-                      ) : null}
-                      <div className="dc-meta">
-                        <span className="dc-amt">${s.award_amount?.toLocaleString()}</span>
-                        <span className="dc-date">
-                          <Calendar size={12} />
-                          {s.deadline ? new Date(s.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
-                        </span>
-                      </div>
-                      <div className="dc-bar">
-                        <div className="dc-bar-fill" style={{ width: `${s.matchPercentage}%`, background: s.matchPercentage >= 80 ? 'var(--ev-success)' : 'var(--ev-gold)' }} />
-                      </div>
-                      <div className="dc-reasons">
-                        {s.matchReasons.map((r, ri) => {
-                          const pass = r.startsWith('pass:');
-                          const text = r.replace(/^pass:|^fail:/, '');
-                          return (
-                            <div key={ri} className={`dc-reason ${pass ? 'pass' : 'fail'}`}>{pass ? '✓' : '✗'} {text}</div>
-                          );
-                        })}
-                      </div>
-                      {s.matchPercentage >= 80 ? (
-                        <a className="ev-btn ev-btn-dark ev-btn-block dc-apply" href={s.application_url} target="_blank" rel="noopener noreferrer">
-                          Apply on External Site <ExternalLink size={13} />
-                        </a>
-                      ) : (
-                        <>
-                          <button
-                            className="ev-btn ev-btn-outline-light ev-btn-block dc-view"
-                            onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
-                          >
-                            {expandedId === s.id ? <>Hide Details <ChevronUp size={13} /></> : <>View Details <ChevronDown size={13} /></>}
-                          </button>
-                          {expandedId === s.id && s.application_url && (
-                            <a
-                              className="ev-btn ev-btn-dark ev-btn-block dc-apply"
-                              href={s.application_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ marginTop: '0.5rem' }}
-                            >
-                              Visit Application Site <ExternalLink size={13} />
-                            </a>
-                          )}
-                        </>
-                      )}
-                      {(s as any).apply_notes && (
-                        <div style={{display:'flex',gap:'0.35rem',fontSize:'0.67rem',color:'var(--ev-ink-faint)',lineHeight:1.45,marginTop:'0.3rem',marginBottom:'0.1rem'}}>
-                          <span style={{flexShrink:0,opacity:0.65}}>ℹ</span>
-                          <span>{(s as any).apply_notes}</span>
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        className="dc-mark-applied"
-                        onClick={() => handleMarkApplied(s)}
-                        disabled={markingId === s.id}
-                      >
-                        {markingId === s.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                        Mark as Applied
-                      </button>
-                    </div>
-                  ))}
+                  {openMatches.map(renderCard)}
                 </div>
+                {mayMatches.length > 0 && (
+                  <>
+                    <div className="dash-section-label" style={{marginTop:'1.75rem'}}>You may qualify — check the requirements</div>
+                    <p style={{fontSize:'0.8rem',color:'var(--ev-ink-faint)',margin:'-0.25rem 0 0.75rem'}}>These depend on something we don't ask about (like income or identity), so they aren't counted in your total.</p>
+                    <div className="dash-grid">
+                      {mayMatches.map(renderCard)}
+                    </div>
+                  </>
+                )}
               </>
             )
           ) : applied.length === 0 ? (
