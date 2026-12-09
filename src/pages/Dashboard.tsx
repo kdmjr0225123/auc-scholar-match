@@ -5,7 +5,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { StudentProfile, Scholarship, EligibilityRule, School } from '@/types/database';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
-import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, Download, Sparkles } from 'lucide-react';
+import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, X, FileText, Link2, Info, KeyRound } from 'lucide-react';
+import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO, isValid } from 'date-fns';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
 
@@ -39,6 +40,35 @@ function useCounter(target: number, duration: number, trigger: boolean) {
   return value;
 }
 
+// Deadlines are stored as plain dates (YYYY-MM-DD). `new Date('2027-03-01')`
+// parses that as UTC midnight, which renders as the previous day anywhere
+// west of UTC — parseISO treats a date-only string as local midnight instead.
+const parseDate = (value: string | null | undefined): Date | null => {
+  if (!value) return null;
+  const d = parseISO(value);
+  return isValid(d) ? d : null;
+};
+
+const formatShortDate = (d: Date): string =>
+  d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+const formatDue = (deadline: string | null | undefined): string => {
+  const d = parseDate(deadline);
+  if (!d) return 'No deadline listed';
+  const days = differenceInCalendarDays(d, new Date());
+  const left = days < 0 ? 'closed' : days === 0 ? 'due today' : `${days} day${days === 1 ? '' : 's'} left`;
+  return `Due ${formatShortDate(d)} · ${left}`;
+};
+
+// Surfaces the Monday quality check's last successful URL validation
+// (scholarships.link_checked_at, written by scholarship-quality-check).
+const formatLinkChecked = (s: Scholarship): string | null => {
+  if (s.link_status === 'broken') return null;
+  const d = parseDate(s.link_checked_at);
+  if (!d) return null;
+  return `Link checked ${formatDistanceToNowStrict(d, { addSuffix: true })}`;
+};
+
 const formatSchool = (school: School): string => ({
   morehouse: 'Morehouse',
   spelman: 'Spelman',
@@ -59,7 +89,6 @@ export default function Dashboard() {
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [view, setView] = useState<'matches' | 'applied'>('matches');
-  const [resumeBusy, setResumeBusy] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [slowLoad, setSlowLoad] = useState(false);
@@ -73,7 +102,6 @@ export default function Dashboard() {
   // income, LGBTQ+...). Shown separately and never counted in the $ total.
   const mayMatches = matched.filter(m => !appliedIds.has(m.id) && m.mayQualify);
   const totalAvailable = openMatches.reduce((s, m) => s + (m.award_amount || 0), 0);
-  const strongMatches = openMatches.filter(m => m.matchPercentage >= 80).length;
   const animatedTotal = useCounter(totalAvailable, 1600, revealed);
 
   useEffect(() => {
@@ -220,37 +248,6 @@ export default function Dashboard() {
     }
   };
 
-  // One-click resume download, always visible in the sticky nav (rather than
-  // repeated on every card, which just added clutter) so it's easy to grab
-  // right before applying externally. Reuses profile.resume_url, which is
-  // already loaded — no extra fetch needed. `download: true` tells Supabase
-  // Storage to set Content-Disposition: attachment so this actually
-  // downloads the file instead of opening it inline in a new tab.
-  const handleResumeDownload = async () => {
-    if (!profile?.resume_url) {
-      toast({ title: 'No resume on file', description: "Add one from your profile so it's ready to attach." });
-      navigate('/profile');
-      return;
-    }
-    setResumeBusy(true);
-    try {
-      const { data, error } = await supabase.storage
-        .from('resumes')
-        .createSignedUrl(profile.resume_url, 3600, { download: true });
-      if (error || !data?.signedUrl) throw error || new Error('No signed URL returned');
-      const link = document.createElement('a');
-      link.href = data.signedUrl;
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error downloading resume', description: 'Please try again.' });
-    } finally {
-      setResumeBusy(false);
-    }
-  };
-
   const handleSignOut = async () => { await signOut(); navigate('/'); };
 
   // Derived straight from this student's own loaded profile — null until
@@ -272,120 +269,107 @@ export default function Dashboard() {
     );
   }
 
-  const renderCard = (s: MatchedScholarship, i: number) => (
-                    <div
-                      key={s.id}
-                      className={`ev-card-light dc${s.matchPercentage >= 80 ? ' winner' : ''}`}
-                      style={{ animationDelay: `${0.12 + i * 0.05}s` }}
-                    >
-                      <div className="dc-top">
-                        <div className="dc-name">{s.name}</div>
-                        <div className={`ev-badge ${s.matchPercentage >= 80 ? 'ev-badge-success' : 'ev-badge-gold'}`}>{s.matchPercentage}%</div>
-                      </div>
-                      <div className="dc-provider">{s.provider}</div>
-                      {s.labels.length > 0 && (
-                        <div style={{display:'flex',flexWrap:'wrap',gap:'0.3rem',marginBottom:'0.5rem'}}>
-                          {s.labels.map(l => (
-                            <span key={l} style={{fontSize:'0.66rem',fontWeight:700,color:'var(--ev-gold-600)',background:'var(--ev-gold-soft)',padding:'0.16rem 0.55rem',borderRadius:'99px'}}>{l}</span>
-                          ))}
-                        </div>
-                      )}
-                      {(s as any).apply_type === 'direct_form' ? (
-                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-success)',background:'var(--ev-success-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
-                          ✓ Direct Apply
-                        </div>
-                      ) : (s as any).apply_type === 'account_required' ? (
-                        <div style={{display:'inline-flex',alignItems:'center',gap:'0.3rem',fontSize:'0.68rem',fontWeight:700,color:'var(--ev-gold-600)',background:'var(--ev-gold-soft)',padding:'0.18rem 0.6rem',borderRadius:'99px',marginBottom:'0.5rem'}}>
-                          🔑 Account Required
-                        </div>
-                      ) : null}
-                      <div className="dc-meta">
-                        <span className="dc-amt">${s.award_amount?.toLocaleString()}</span>
-                        <span className="dc-date">
-                          <Calendar size={12} />
-                          {s.deadline ? new Date(s.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
-                        </span>
-                      </div>
-                      <div className="dc-bar">
-                        <div className="dc-bar-fill" style={{ width: `${s.matchPercentage}%`, background: s.matchPercentage >= 80 ? 'var(--ev-success)' : 'var(--ev-gold)' }} />
-                      </div>
-                      <div className="dc-reasons">
-                        {s.matchReasons.map((r, ri) => {
-                          const pass = r.startsWith('pass:');
-                          const text = r.replace(/^pass:|^fail:/, '');
-                          return (
-                            <div key={ri} className={`dc-reason ${pass ? 'pass' : 'fail'}`}>{pass ? '✓' : '✗'} {text}</div>
-                          );
-                        })}
-                      </div>
-                      {s.matchPercentage >= 80 ? (
-                        <a className="ev-btn ev-btn-dark ev-btn-block dc-apply" href={s.application_url} target="_blank" rel="noopener noreferrer">
-                          Apply on External Site <ExternalLink size={13} />
-                        </a>
-                      ) : (
-                        <>
-                          <button
-                            className="ev-btn ev-btn-outline-light ev-btn-block dc-view"
-                            onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
-                          >
-                            {expandedId === s.id ? <>Hide Details <ChevronUp size={13} /></> : <>View Details <ChevronDown size={13} /></>}
-                          </button>
-                          {expandedId === s.id && s.application_url && (
-                            <a
-                              className="ev-btn ev-btn-dark ev-btn-block dc-apply"
-                              href={s.application_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ marginTop: '0.5rem' }}
-                            >
-                              Visit Application Site <ExternalLink size={13} />
-                            </a>
-                          )}
-                        </>
-                      )}
-                      {(s as any).apply_notes && (
-                        <div style={{display:'flex',gap:'0.35rem',fontSize:'0.67rem',color:'var(--ev-ink-faint)',lineHeight:1.45,marginTop:'0.3rem',marginBottom:'0.1rem'}}>
-                          <span style={{flexShrink:0,opacity:0.65}}>ℹ</span>
-                          <span>{(s as any).apply_notes}</span>
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        className="dc-mark-applied"
-                        onClick={() => handleMarkApplied(s)}
-                        disabled={markingId === s.id}
-                      >
-                        {markingId === s.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                        Mark as Applied
-                      </button>
-                    </div>
-  );
+  // Every match has already cleared each stated criterion as a hard filter
+  // (src/lib/eligibility.ts), so `pass` is the full requirement list.
+  const renderCard = (s: MatchedScholarship, i: number) => {
+    const linkChecked = formatLinkChecked(s);
+    const expanded = expandedId === s.id;
+    const applyType = (s as any).apply_type as string | undefined;
+    const applyNotes = (s as any).apply_notes as string | undefined;
+    const reqs = s.matchReasons.map(r => ({ pass: r.startsWith('pass:'), text: r.replace(/^pass:|^fail:/, '') }));
+    const met = reqs.filter(r => r.pass).length;
+    return (
+      <div
+        key={s.id}
+        className="ev-card-light dc"
+        style={{ animationDelay: `${0.12 + i * 0.05}s` }}
+      >
+        <div className="dc-top">
+          <div className="dc-name">{s.name}</div>
+          <div className="dc-amt">${s.award_amount?.toLocaleString()}</div>
+        </div>
+        <div className="dc-provider">{s.provider}</div>
+        {s.labels.length > 0 && (
+          <div className="dc-labels">
+            {s.labels.map(l => <span key={l} className="dc-label">{l}</span>)}
+          </div>
+        )}
+        {applyType === 'direct_form' ? (
+          <div className="dc-tag"><Check size={12} /> Direct apply</div>
+        ) : applyType === 'account_required' ? (
+          <div className="dc-tag"><KeyRound size={12} /> Account required</div>
+        ) : null}
+        <button
+          type="button"
+          className="dc-req-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpandedId(expanded ? null : s.id)}
+        >
+          <span>Meets {met} of {reqs.length} requirement{reqs.length === 1 ? '' : 's'}</span>
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {expanded && (
+          <ul className="dc-reasons">
+            {reqs.map((r, ri) => (
+              <li key={ri} className={`dc-reason${r.pass ? '' : ' fail'}`}>
+                {r.pass ? <Check size={12} /> : <X size={12} />}
+                <span>{r.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="dc-trust">
+          <div className="dc-trust-line"><Calendar size={12} /> {formatDue(s.deadline)}</div>
+          {linkChecked && (
+            <div className="dc-trust-line"><Link2 size={12} /> {linkChecked}</div>
+          )}
+        </div>
+        {applyNotes && (
+          <div className="dc-note"><Info size={12} /><span>{applyNotes}</span></div>
+        )}
+        <div className="dc-spacer" />
+        {s.application_url && (
+          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer">
+            Apply <ExternalLink size={13} />
+          </a>
+        )}
+        <button
+          type="button"
+          className="dc-mark-applied"
+          onClick={() => handleMarkApplied(s)}
+          disabled={markingId === s.id}
+        >
+          {markingId === s.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+          Mark applied
+        </button>
+      </div>
+    );
+  };
 
   return (
     <>
       <style>{`
         .dash-nav { padding: 0 1.5rem; padding-top: env(safe-area-inset-top, 0px); height: auto; min-height: 62px; border-bottom-width: 2px; transition: border-color 0.25s ease; }
         .dash-nav-r { display: flex; align-items: center; gap: 0.4rem; }
-        .dash-av { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--ev-gold), var(--ev-gold-600)); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; color: var(--ev-navy-deep); flex-shrink: 0; }
+        .dash-wordmark { font-style: normal; font-weight: 700; color: var(--ev-ink); }
 
         .dash-body { padding: 1.75rem 1.5rem calc(3rem + env(safe-area-inset-bottom, 0px)); max-width: 1160px; margin: 0 auto; }
 
+        /* Flat navy surface: no gradient, glow, or school-tinted accent. */
         .reveal-banner {
-          background: linear-gradient(150deg, #0F1D31 0%, #14233A 60%, #0A1628 100%);
-          border-radius: var(--ev-radius-lg); padding: 2rem 2.25rem; margin-bottom: 1.5rem;
-          position: relative; overflow: hidden;
+          background: #0A1628;
+          border-radius: var(--ev-radius-lg); padding: 1.75rem 2rem; margin-bottom: 1.5rem;
           opacity: 0; transform: translateY(10px);
           animation: ev-fade-up 0.6s cubic-bezier(0.16,1,0.3,1) 0.1s forwards;
-          border-left: 4px solid transparent;
         }
-        .reveal-glow { position: absolute; top: -40px; right: -40px; width: 260px; height: 200px; background: radial-gradient(ellipse, rgba(232,184,75,0.09) 0%, transparent 65%); pointer-events: none; }
-        .reveal-school-tag { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.65rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--ev-radius-full); margin-bottom: 0.75rem; }
-        .reveal-label { font-size: 0.65rem; color: var(--ev-text-faint); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
-        .reveal-amount { font-family: var(--ev-font-display); font-size: clamp(2.25rem, 5vw, 3.25rem); font-weight: 700; color: var(--ev-gold); letter-spacing: -0.03em; line-height: 1; margin-bottom: 0.4rem; }
-        .reveal-sub { font-size: 0.82rem; color: var(--ev-text-muted); margin-bottom: 1.5rem; }
-        .reveal-stats { display: flex; gap: 2.5rem; flex-wrap: wrap; }
-        .rev-stat-n { font-family: var(--ev-font-display); font-size: 1.3rem; font-weight: 700; color: #fff; }
-        .rev-stat-l { font-size: 0.6rem; color: var(--ev-text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 0.05rem; }
+        .reveal-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+        .reveal-school-tag { display: inline-flex; align-items: center; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: var(--ev-radius-full); background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.16); }
+        .reveal-label { font-size: 0.65rem; color: var(--ev-text-faint); text-transform: uppercase; letter-spacing: 0.08em; }
+        .reveal-amount { font-family: var(--ev-font-display); font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; color: #E8B84B; letter-spacing: -0.03em; line-height: 1; margin-bottom: 0.4rem; font-variant-numeric: tabular-nums; }
+        .reveal-sub { font-size: 0.82rem; color: var(--ev-text-muted); margin-bottom: 1.25rem; }
+        .reveal-stats { display: flex; gap: 2.5rem; flex-wrap: nowrap; }
+        .rev-stat-n { font-family: var(--ev-font-display); font-size: 1.25rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+        .rev-stat-l { font-size: 0.6rem; color: var(--ev-text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 0.05rem; white-space: nowrap; }
 
         .dash-section-label { font-size: 0.65rem; color: var(--ev-ink-faint); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; margin-bottom: 1rem; }
         .dash-resume-cta {
@@ -409,40 +393,50 @@ export default function Dashboard() {
         .dash-view-tab:hover { color: var(--ev-ink); }
         .dash-view-tab.active { background: var(--ev-ink); border-color: var(--ev-ink); color: #fff; }
         .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1rem; }
+        /* Card type scale is capped at three sizes:
+           L 0.95rem (name, amount) · M 0.78rem (body, buttons) · S 0.7rem (meta). */
         .dc {
           padding: 1.25rem; opacity: 0; transform: translateY(8px);
           animation: ev-fade-up 0.5s cubic-bezier(0.16,1,0.3,1) forwards;
           display: flex; flex-direction: column;
         }
-        .dc.winner { border-color: var(--ev-success-soft); }
-        .dc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.55rem; gap: 0.5rem; }
-        .dc-name { font-size: 0.88rem; font-weight: 700; color: var(--ev-ink); line-height: 1.3; font-family: var(--ev-font-display); }
-        .dc-provider { font-size: 0.72rem; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
-        .dc-meta { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.6rem; }
-        .dc-amt { font-size: 0.88rem; font-weight: 700; color: var(--ev-gold-600); }
-        .dc-date { font-size: 0.72rem; color: var(--ev-ink-faint); display: flex; align-items: center; gap: 0.3rem; }
-        .dc-bar { height: 3px; background: var(--ev-border-light); border-radius: 100px; overflow: hidden; margin-bottom: 0.65rem; }
-        .dc-bar-fill { height: 100%; border-radius: 100px; }
-        .dc-reasons { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.75rem; flex: 1; }
-        .dc-reason { font-size: 0.66rem; line-height: 1.4; }
-        .dc-reason.pass { color: var(--ev-success); }
+        .dc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.3rem; gap: 0.75rem; }
+        .dc-name { font-size: 0.95rem; font-weight: 700; color: var(--ev-ink); line-height: 1.3; font-family: var(--ev-font-display); }
+        .dc-amt { font-size: 0.95rem; font-weight: 700; color: var(--ev-gold-600); font-family: var(--ev-font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .dc-provider { font-size: 0.78rem; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
+        .dc-labels { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
+        .dc-label { font-size: 0.7rem; font-weight: 700; color: var(--ev-gold-600); background: var(--ev-gold-soft); padding: 0.15rem 0.55rem; border-radius: 99px; }
+        .dc-tag { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.7rem; font-weight: 600; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
+        .dc-req-toggle {
+          display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%;
+          background: none; border: none; padding: 0; cursor: pointer; text-align: left;
+          font-size: 0.78rem; font-weight: 600; color: var(--ev-ink); margin-bottom: 0.5rem;
+        }
+        .dc-req-toggle svg { color: var(--ev-ink-faint); flex-shrink: 0; }
+        .dc-reasons { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+        .dc-reason { display: flex; align-items: flex-start; gap: 0.35rem; font-size: 0.7rem; line-height: 1.4; color: var(--ev-ink-faint); }
+        .dc-reason svg { flex-shrink: 0; margin-top: 0.1rem; }
         .dc-reason.fail { color: var(--ev-danger); }
-        .dc-apply { margin-top: auto; }
-        .dc-view { margin-top: auto; }
+        .dc-trust { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.85rem; }
+        .dc-trust-line { display: flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; color: var(--ev-ink-faint); font-variant-numeric: tabular-nums; }
+        .dc-trust-line svg { flex-shrink: 0; }
+        .dc-note { display: flex; gap: 0.35rem; font-size: 0.7rem; color: var(--ev-ink-faint); line-height: 1.45; margin-bottom: 0.85rem; }
+        .dc-note svg { flex-shrink: 0; margin-top: 0.1rem; }
+        .dc-spacer { flex: 1; }
+        .dc .ev-btn { font-size: 0.78rem; }
         .dc-mark-applied {
           margin-top: 0.5rem; background: none; border: 1px solid var(--ev-border-light);
-          border-radius: var(--ev-radius-md); padding: 0.55rem; font-size: 0.76rem; font-weight: 600;
+          border-radius: var(--ev-radius-md); padding: 0.55rem; font-size: 0.78rem; font-weight: 600;
           color: var(--ev-ink-faint); cursor: pointer; display: flex; align-items: center; justify-content: center;
           gap: 0.35rem; transition: all 0.15s; width: 100%;
         }
         .dc-mark-applied:hover:not(:disabled) { color: var(--ev-success); border-color: var(--ev-success-soft); background: var(--ev-success-soft); }
         .dc-mark-applied:disabled { opacity: 0.6; cursor: not-allowed; }
 
-        .dc-applied-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.68rem; font-weight: 700; color: var(--ev-success); }
-        .dc-applied-date { font-size: 0.72rem; color: var(--ev-ink-faint); margin-bottom: 0.75rem; }
+        .dc-applied-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; font-weight: 700; color: var(--ev-success); white-space: nowrap; }
         .dc-unmark {
           margin-top: 0.5rem; background: none; border: none; color: var(--ev-ink-faint);
-          font-size: 0.72rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center;
+          font-size: 0.7rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center;
           gap: 0.3rem; padding: 0.3rem 0; align-self: flex-start;
         }
         .dc-unmark:hover:not(:disabled) { color: var(--ev-ink); }
@@ -457,7 +451,19 @@ export default function Dashboard() {
            gives the installed-PWA experience a native-app navigation feel. */
         .dash-tabbar { display: none; }
         @media (max-width: 680px) {
-          .dash-body { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+          .dash-body { padding: 1rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+          .dash-nav { padding-left: 1rem; padding-right: 1rem; }
+          /* Keep the hero under ~40% of a 375x812 viewport so the first card
+             title shows above the fold. */
+          .reveal-banner { padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
+          .reveal-amount { font-size: 2rem; margin-bottom: 0.3rem; }
+          .reveal-sub { font-size: 0.78rem; margin-bottom: 0.9rem; }
+          .reveal-stats { gap: 1.5rem; }
+          .rev-stat-n { font-size: 1.1rem; }
+          .dash-resume-cta { padding: 0.8rem 1rem; margin-bottom: 1rem; }
+          .dash-resume-cta-icon { width: 34px; height: 34px; }
+          .dash-view-tabs { margin-bottom: 0.9rem; }
+          .dash-section-label { margin-bottom: 0.75rem; }
           /* The bottom tab bar already has a Profile link on mobile, so the
              top nav's copy is redundant screen-width spent on small phones —
              drop it here rather than let the nav overflow. */
@@ -490,52 +496,35 @@ export default function Dashboard() {
         <nav className="ev-nav ev-nav-light dash-nav" style={{ borderBottomColor: theme ? theme.border : undefined }}>
           <Link className="ev-logo" to="/" style={{ color: 'var(--ev-ink)' }}>
             <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-            <span><em className="ev-logo-em">Elev</em>aid</span>
+            <span className="dash-wordmark">Elevaid</span>
           </Link>
           <div className="dash-nav-r">
-            <button
-              type="button"
-              className="ev-btn ev-btn-outline-light"
-              style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }}
-              onClick={handleResumeDownload}
-              disabled={resumeBusy}
-            >
-              {resumeBusy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
-              Resume
-            </button>
+            <Link className="ev-btn ev-btn-outline-light" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to="/resume-review">
+              Resume review
+            </Link>
             <Link className="ev-btn ev-btn-outline-light dash-nav-profile-link" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to="/profile">Profile</Link>
             <button className="ev-btn ev-btn-ghost-light" style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }} onClick={handleSignOut}>Sign Out</button>
           </div>
         </nav>
 
         <div className="dash-body">
-          <div
-            className="reveal-banner"
-            ref={bannerRef}
-            style={{
-              background: theme ? theme.gradient : undefined,
-              borderLeftColor: theme ? theme.light : 'transparent',
-            }}
-          >
-            <div className="reveal-glow" />
-            {theme && (
-              <div className="reveal-school-tag" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)' }}>
-                {theme.short}
-              </div>
-            )}
-            <div className="reveal-label">Scholarships matched to your profile</div>
+          <div className="reveal-banner" ref={bannerRef}>
+            <div className="reveal-head">
+              <div className="reveal-label">Scholarships matched to your profile</div>
+              {theme && <div className="reveal-school-tag">{theme.short}</div>}
+            </div>
             <div className="reveal-amount">${animatedTotal.toLocaleString()}</div>
             <div className="reveal-sub">
-              available to you as a {profile && formatSchool(profile.school)} {profile?.major} student right now
+              Open to you as a {profile && formatSchool(profile.school)} {profile?.major} student right now.
             </div>
             <div className="reveal-stats">
               <div>
                 <div className="rev-stat-n">{openMatches.length}</div>
-                <div className="rev-stat-l">Total matches</div>
+                <div className="rev-stat-l">Matches</div>
               </div>
               <div>
-                <div className="rev-stat-n">{strongMatches}</div>
-                <div className="rev-stat-l">100% match</div>
+                <div className="rev-stat-n">{mayMatches.length}</div>
+                <div className="rev-stat-l">May qualify</div>
               </div>
               <div>
                 <div className="rev-stat-n">{profile?.gpa.toFixed(1)}</div>
@@ -545,7 +534,7 @@ export default function Dashboard() {
           </div>
 
           <Link to="/resume-review" className="dash-resume-cta">
-            <div className="dash-resume-cta-icon"><Sparkles size={18} /></div>
+            <div className="dash-resume-cta-icon"><FileText size={18} /></div>
             <div className="dash-resume-cta-text">
               <div className="dash-resume-cta-title">Review your resume</div>
               <div className="dash-resume-cta-sub">Get a scorecard and specific fixes before you apply.</div>
@@ -619,19 +608,15 @@ export default function Dashboard() {
                       <div className="dc-applied-badge"><CheckCircle2 size={13} /> Applied</div>
                     </div>
                     <div className="dc-provider">{a.scholarship.provider}</div>
-                    <div className="dc-meta">
-                      <span className="dc-amt">${a.scholarship.award_amount?.toLocaleString()}</span>
-                      <span className="dc-date">
-                        <Calendar size={12} />
-                        {a.scholarship.deadline ? new Date(a.scholarship.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
-                      </span>
+                    <div className="dc-trust">
+                      <div className="dc-trust-line" style={{ fontWeight: 700, color: 'var(--ev-gold-600)' }}>${a.scholarship.award_amount?.toLocaleString()}</div>
+                      <div className="dc-trust-line"><Calendar size={12} /> {formatDue(a.scholarship.deadline)}</div>
+                      <div className="dc-trust-line"><CheckCircle2 size={12} /> Applied {formatShortDate(parseDate(a.appliedAt) ?? new Date(a.appliedAt))}</div>
                     </div>
-                    <div className="dc-applied-date">
-                      Applied {new Date(a.appliedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </div>
+                    <div className="dc-spacer" />
                     {a.scholarship.application_url && (
-                      <a className="ev-btn ev-btn-outline-light ev-btn-block dc-view" href={a.scholarship.application_url} target="_blank" rel="noopener noreferrer">
-                        View Application <ExternalLink size={13} />
+                      <a className="ev-btn ev-btn-outline-light ev-btn-block" href={a.scholarship.application_url} target="_blank" rel="noopener noreferrer">
+                        Apply <ExternalLink size={13} />
                       </a>
                     )}
                     <button
