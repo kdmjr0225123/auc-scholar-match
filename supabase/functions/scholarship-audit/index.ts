@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
 // rows (deactivate on failure). Live rows are never deleted: deactivation keeps
@@ -297,6 +298,7 @@ type AiVerdict = {
   auc_eligible: string;
   red_flags: string[];
   summary: string;
+  eligibility?: unknown;
 };
 
 const AI_SYSTEM_PROMPT = `You verify scholarship listings for Elevaid before they are shown to students.
@@ -312,7 +314,8 @@ Return JSON with exactly these keys:
 - "current_undergrads_eligible": "yes", "no" or "unclear" -- can a current undergraduate (sophomore/junior/senior) apply, or is it only for high school seniors / incoming freshmen / graduate students?
 - "auc_eligible": "yes", "no" or "unclear" -- can a student at Morehouse/Spelman/Clark Atlanta apply? "no" if restricted to TMCF member schools, to named schools that are not these, or to residents of a US state other than Georgia.
 - "red_flags": array of short strings (fees to apply, requests for bank/SSN info, run-a-command instructions, mismatched sponsor, etc.). Empty array if none.
-- "summary": one sentence.`;
+- "summary": one sentence.
+${ELIGIBILITY_PROMPT}`;
 
 async function aiReview(row: { name: string; provider: string; amount: unknown; deadline: unknown; description: string }, url: string, pageText: string): Promise<{ result: CriterionResult; verdict: AiVerdict | null }> {
   if (!GROQ_API_KEY) return { result: hold("AI run-through unavailable (GROQ_API_KEY not set) -- not promoted"), verdict: null };
@@ -420,6 +423,7 @@ async function auditLive(s: Record<string, unknown>, rules: Record<string, unkno
 async function evaluateStaged(s: Record<string, unknown>, students: Record<string, unknown>[]) {
   const url = (s.application_url ?? s.source_url) as string | null;
   const { tests: link, pageText } = await testLink(url);
+  let eligibility: IngestClassification | null = null;
   const name = ((s.name ?? s.title) as string | null) ?? "";
   const provider = (s.provider as string) ?? "";
   const description = (s.description as string) ?? "";
@@ -441,21 +445,28 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
   if (summarize(criteria).passed && url) {
     criteria.page_identity = testPageIdentity(name, pageText);
     if (criteria.page_identity.pass) {
-      const { result } = await aiQueue(() => aiReview({ name, provider, amount: s.award_amount, deadline: s.deadline, description }, url, pageText));
+      const { result, verdict } = await aiQueue(() => aiReview({ name, provider, amount: s.award_amount, deadline: s.deadline, description }, url, pageText));
       criteria.ai_run_through = result;
+      // Classify who can apply. Unclear requirements hold the row rather than
+      // promoting it open to every student.
+      if (result.pass) {
+        eligibility = classifyEligibility(verdict?.eligibility, { min_gpa: s.min_gpa as number | null, allowed_class_years: s.allowed_class_years as string[] | null });
+        criteria.eligibility_classified = eligibility.holdReasons.length
+          ? hold(`Eligibility not classified: ${eligibility.holdReasons.join("; ")}`)
+          : pass(`Eligibility classified: ${eligibility.summary}`);
+      }
     }
   }
-  return { url, name, criteria, ...summarize(criteria) };
+  return { url, name, criteria, eligibility, ...summarize(criteria) };
 }
 
 async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
-  const { url, name, criteria, passed, hardFail, failures } = await evaluateStaged(s, students);
+  const { url, name, criteria, eligibility, passed, hardFail, failures } = await evaluateStaged(s, students);
   const now = new Date().toISOString();
 
-  if (passed && criteria.ai_run_through?.pass === true) {
+  if (passed && criteria.ai_run_through?.pass === true && eligibility && eligibility.holdReasons.length === 0) {
     const awardRaw = s.award_amount as string | null;
     const awardNum = awardRaw ? parseFloat(String(awardRaw).replace(/[^0-9.]/g, "")) : null;
-    const years = s.allowed_class_years as string[] | null;
     const { data: promoted, error } = await supabase.from("scholarships").insert({
       name,
       provider: s.provider as string,
@@ -463,8 +474,8 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
       award_amount: awardNum,
       deadline: s.deadline as string,
       application_url: url,
-      min_gpa: (s.min_gpa as number | null) ?? null,
-      allowed_class_years: years && years.length ? years.join(",") : null,
+      min_gpa: eligibility.rules.min_gpa,
+      allowed_class_years: eligibility.allowed_class_years,
       source_domain: hostOf(url) || (s.source_domain as string | null),
       application_requirements: (s.application_requirements as string | null) ?? null,
       is_active: true,
@@ -476,7 +487,14 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
       await supabase.from("scholarship_staging").update({ audit_ran_at: now, audit_criteria: criteria, audit_failure: `Promotion insert failed: ${error?.message ?? "unknown"}` }).eq("id", s.id);
       return { outcome: "error" as const, criteria };
     }
-    await supabase.from("eligibility_rules").insert({ scholarship_id: (promoted as Record<string, unknown>).id, eligible_schools: [], eligible_majors: [], keywords: [], min_gpa: (s.min_gpa as number | null) ?? null });
+    const promotedId = (promoted as Record<string, unknown>).id;
+    const { error: rulesError } = await supabase.from("eligibility_rules").insert({ scholarship_id: promotedId, eligible_majors: [], keywords: [], ...eligibility.rules });
+    if (rulesError) {
+      // Never leave a live row without its rules: take it down and keep the staged row for review.
+      await supabase.from("scholarships").update({ is_active: false, pipeline_status: "quarantined", quarantine_reason: `eligibility rules insert failed: ${rulesError.message}`.slice(0, 1000) }).eq("id", promotedId);
+      await supabase.from("scholarship_staging").update({ audit_ran_at: now, audit_criteria: criteria, audit_failure: `HOLD: eligibility rules insert failed: ${rulesError.message}` }).eq("id", s.id);
+      return { outcome: "error" as const, criteria };
+    }
     await supabase.from("scholarship_staging").update({ status: "promoted", audit_passed: true, audit_ran_at: now, audit_criteria: criteria, audit_failure: null }).eq("id", s.id);
     return { outcome: "promoted" as const, criteria };
   }
@@ -530,8 +548,8 @@ serve(async (req) => {
     const cases = Array.isArray(body.cases) ? body.cases as Record<string, unknown>[] : [];
     const results = await runPool(cases, async (c) => {
       const r = await evaluateStaged(c, allStudents);
-      const wouldPromote = r.passed && r.criteria.ai_run_through?.pass === true;
-      return { name: r.name, url: r.url, outcome: wouldPromote ? "promote" : r.hardFail ? "reject" : "hold", failures: r.failures, ai: r.criteria.ai_run_through?.reason ?? null };
+      const wouldPromote = r.passed && r.criteria.ai_run_through?.pass === true && !!r.eligibility && r.eligibility.holdReasons.length === 0;
+      return { name: r.name, url: r.url, outcome: wouldPromote ? "promote" : r.hardFail ? "reject" : "hold", failures: r.failures, ai: r.criteria.ai_run_through?.reason ?? null, eligibility: r.eligibility };
     });
     return new Response(JSON.stringify({ dry_run: true, results }), { status: 200, headers: { "Content-Type": "application/json" } });
   }
