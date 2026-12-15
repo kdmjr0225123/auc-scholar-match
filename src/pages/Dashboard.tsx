@@ -8,6 +8,7 @@ import '@/styles/elevaid.css';
 import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, Download, Sparkles } from 'lucide-react';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
+import { formatDeadline } from '@/lib/dates';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -303,7 +304,7 @@ export default function Dashboard() {
                         <span className="dc-amt">${s.award_amount?.toLocaleString()}</span>
                         <span className="dc-date">
                           <Calendar size={12} />
-                          {s.deadline ? new Date(s.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
+                          {formatDeadline(s.deadline)}
                         </span>
                       </div>
                       <div className="dc-bar">
@@ -623,7 +624,7 @@ export default function Dashboard() {
                       <span className="dc-amt">${a.scholarship.award_amount?.toLocaleString()}</span>
                       <span className="dc-date">
                         <Calendar size={12} />
-                        {a.scholarship.deadline ? new Date(a.scholarship.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No deadline'}
+                        {formatDeadline(a.scholarship.deadline)}
                       </span>
                     </div>
                     <div className="dc-applied-date">
