@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { formatDate } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import {
   Activity, AlertTriangle, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDollarSign,
@@ -94,8 +95,7 @@ function money(value: number): string {
 
 function dateLabel(value: string | null | undefined): string {
   if (!value) return 'No deadline';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleDateString();
+  return formatDate(value);
 }
 
 function shortDate(value: unknown): string {
