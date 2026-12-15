@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import InvitesPanel from '@/components/admin/InvitesPanel';
 import { Button } from '@/components/ui/button';
 import {
   Activity, AlertTriangle, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDollarSign,
   Clock3, Download, ExternalLink, FileCheck2, GraduationCap, HeartPulse, LayoutDashboard,
   Loader2, LockKeyhole, LogOut, Play, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
-  Users, X,
+  Ticket, Users, X,
 } from 'lucide-react';
 
-type ViewKey = 'overview' | 'pipeline' | 'review' | 'scholarships' | 'students' | 'health';
+type ViewKey = 'overview' | 'pipeline' | 'review' | 'scholarships' | 'students' | 'invites' | 'health';
 type GateState = 'loading' | 'pin' | 'setup' | 'open';
 type PinEntryMode = 'setup' | 'change';
 
@@ -73,6 +74,7 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: typeof LayoutDashboard }[]
   { key: 'review', label: 'Review queue', icon: FileCheck2 },
   { key: 'scholarships', label: 'Live scholarships', icon: GraduationCap },
   { key: 'students', label: 'Students', icon: Users },
+  { key: 'invites', label: 'Invites', icon: Ticket },
   { key: 'health', label: 'System health', icon: HeartPulse },
 ];
 
@@ -795,6 +797,8 @@ export default function Admin() {
           </>}
 
           {activeView === 'students' && <section className="console-panel" style={{ marginTop: 14 }}><div className="console-panel-head"><h2>Application tracker counts</h2><span className="console-muted">{applications.length} tracked applications</span></div><div className="console-list" style={{ padding: '4px 17px' }}>{filteredProfiles.map((row) => <div className="console-list-row" key={row.user_id}><span>{`${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || row.email || 'Student'}</span><strong>{applicationCounts[row.user_id] ?? 0}</strong></div>)}{!filteredProfiles.length && <div className="console-empty">No tracker records to show.</div>}</div></section>}
+
+          {activeView === 'invites' && <InvitesPanel />}
 
           {activeView === 'health' && <>
             <div className="console-eyebrow">Automations</div><h2 className="console-title">System health</h2><p className="console-subtitle">Latest telemetry available to this project.</p>

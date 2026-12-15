@@ -112,6 +112,9 @@ for (const [fam, majors] of Object.entries(FAMILIES)) {
   }
 }
 
+// Sign-up offered "Pre-Med" until Dec 2026, so saved profiles still use it.
+FAMILIES_BY_MAJOR.set(norm("Pre-Med"), FAMILIES_BY_MAJOR.get(norm("Pre-Medicine"))!);
+
 export function familiesForMajor(major: string | null | undefined): Set<string> {
   return (major && FAMILIES_BY_MAJOR.get(norm(major))) || new Set();
 }

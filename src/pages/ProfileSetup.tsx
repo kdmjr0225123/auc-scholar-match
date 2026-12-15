@@ -5,16 +5,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
 import { GraduationCap, Check, Loader2 } from 'lucide-react';
+import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 
 const SCHOOLS = Object.values(SCHOOL_THEME);
-
-const MAJORS = [
-  'Computer Science', 'Business Administration', 'Biology', 'Psychology',
-  'Engineering', 'Communications', 'Education', 'Pre-Med',
-  'Political Science', 'Mathematics', 'Nursing', 'Economics',
-  'English', 'Sociology', 'Other',
-];
 
 const YEARS = [
   { value: '2027', label: 'Class of 2027' },

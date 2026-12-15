@@ -13,6 +13,7 @@ import Profile from "./pages/Profile";
 import Dashboard from "./pages/Dashboard";
 import ResumeReview from "./pages/ResumeReview";
 import Admin from "./pages/Admin";
+import Invite from "./pages/Invite";
 import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -35,6 +36,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<LandingRoute />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/invite/:code" element={<Invite />} />
               <Route path="/profile-setup" element={
                 <ProtectedRoute>
                   <ProfileSetup />
