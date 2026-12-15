@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
+import { PUBLIC_SIGNUP } from '@/lib/launch';
 import { GraduationCap, User, ClipboardList, Star, ArrowRight } from 'lucide-react';
 
 type Mode = 'signup' | 'signin';
@@ -30,7 +31,7 @@ function ProgressDots() {
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<Mode>(searchParams.get('mode') === 'signin' ? 'signin' : 'signup');
+  const [mode, setMode] = useState<Mode>(!PUBLIC_SIGNUP || searchParams.get('mode') === 'signin' ? 'signin' : 'signup');
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const { toast } = useToast();
@@ -161,9 +162,9 @@ export default function Auth() {
               <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
               <span><em className="ev-logo-em">Elev</em>aid</span>
             </a>
-            <button className="ev-btn ev-btn-ghost-dark" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} onClick={() => setMode(m => m === 'signup' ? 'signin' : 'signup')}>
+            {PUBLIC_SIGNUP && <button className="ev-btn ev-btn-ghost-dark" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} onClick={() => setMode(m => m === 'signup' ? 'signin' : 'signup')}>
               {mode === 'signup' ? 'Log in' : 'Sign up'}
-            </button>
+            </button>}
           </div>
 
           {mode === 'signup' && <ProgressDots />}
@@ -198,12 +199,13 @@ export default function Auth() {
             </button>
           </form>
 
-          <div className="auth-switch">
+          {!PUBLIC_SIGNUP && <p className="auth-switch">New here? Elevaid is invite-only right now. If you have an invite, open your personal link.</p>}
+          {PUBLIC_SIGNUP && <div className="auth-switch">
             {mode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
             <button onClick={() => setMode(m => m === 'signup' ? 'signin' : 'signup')}>
               {mode === 'signup' ? 'Sign in' : 'Sign up'}
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </>

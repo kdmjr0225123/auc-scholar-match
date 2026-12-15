@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
+import { PUBLIC_SIGNUP } from '@/lib/launch';
 import {
   GraduationCap,
   ClipboardList,
@@ -263,7 +264,7 @@ export default function Landing() {
           </a>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <button className="ev-btn ev-btn-ghost-light" onClick={goSignIn}>Sign In</button>
-            <button className="ev-btn ev-btn-dark" onClick={go}>Get Started <ArrowRight size={14} /></button>
+            {PUBLIC_SIGNUP && <button className="ev-btn ev-btn-dark" onClick={go}>Get Started <ArrowRight size={14} /></button>}
           </div>
         </nav>
 
@@ -279,9 +280,11 @@ export default function Landing() {
                 Elevaid matches AUC students to scholarships they actually qualify for — and shows exactly why. Two minutes. No guessing.
               </p>
               <div className="ev-hero-cta-row">
-                <button className="ev-btn ev-btn-primary" onClick={go} style={{ padding: '0.9rem 1.75rem', fontSize: '0.95rem' }}>
-                  Find My Scholarships <ArrowRight size={15} />
-                </button>
+                {PUBLIC_SIGNUP
+                  ? <button className="ev-btn ev-btn-primary" onClick={go} style={{ padding: '0.9rem 1.75rem', fontSize: '0.95rem' }}>
+                      Find My Scholarships <ArrowRight size={15} />
+                    </button>
+                  : <p className="ev-hero-sub" style={{ margin: 0 }}><strong>Invite-only right now.</strong> Have an invite? Open your personal link.</p>}
                 <button className="ev-hero-signin" onClick={goSignIn}>Already have an account? Sign in</button>
               </div>
             </div>
@@ -357,9 +360,11 @@ export default function Landing() {
         <div className="ev-cta-bottom">
           <h2>Your money is<br /><em>already out there.</em></h2>
           <p>Millions in scholarship money goes unclaimed every year. The students who find it aren't smarter — they just had access.</p>
-          <button className="ev-btn ev-btn-primary" onClick={go} style={{ padding: '0.9rem 2.1rem', fontSize: '0.95rem' }}>
-            Find My Scholarships — It's Free <ArrowRight size={15} />
-          </button>
+          {PUBLIC_SIGNUP
+            ? <button className="ev-btn ev-btn-primary" onClick={go} style={{ padding: '0.9rem 2.1rem', fontSize: '0.95rem' }}>
+                Find My Scholarships — It's Free <ArrowRight size={15} />
+              </button>
+            : <p><strong>Invite-only right now.</strong> Opening to all AUC students soon.</p>}
           <div className="ev-cta-note">Exclusively for Morehouse, Spelman, Clark Atlanta & Morris Brown students.</div>
         </div>
 
