@@ -15,9 +15,11 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit -p tsconfig.app.json
-      - name: Eligibility tests
+      - name: Unit tests
         run: npm test
       - name: Edge function copy is in sync
-        run: cmp src/lib/eligibility.ts supabase/functions/_shared/eligibility.ts
+        run: |
+          cmp src/lib/eligibility.ts supabase/functions/_shared/eligibility.ts
+          cmp src/lib/proCoaching.ts supabase/functions/_shared/proCoaching.ts
       - name: Build
         run: npx vite build
