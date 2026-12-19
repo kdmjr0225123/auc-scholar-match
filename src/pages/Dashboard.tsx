@@ -8,6 +8,7 @@ import '@/styles/elevaid.css';
 import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, Download, Sparkles } from 'lucide-react';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
+import { useProAccess } from '@/hooks/useProAccess';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -52,6 +53,7 @@ export default function Dashboard() {
   const location = useLocation();
   const previewMode = isOwner && userRole === 'admin' && new URLSearchParams(location.search).get('preview') === '1';
   const { toast } = useToast();
+  const { isPro } = useProAccess();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [matched, setMatched] = useState<MatchedScholarship[]>([]);
@@ -552,6 +554,17 @@ export default function Dashboard() {
             </div>
             <ChevronRight size={16} className="dash-resume-cta-arrow" />
           </Link>
+
+          {isPro && (
+            <Link to="/pro" className="dash-resume-cta">
+              <div className="dash-resume-cta-icon"><GraduationCap size={18} /></div>
+              <div className="dash-resume-cta-text">
+                <div className="dash-resume-cta-title">Elevaid Pro</div>
+                <div className="dash-resume-cta-sub">Tune your resume to a scholarship and get essay critique.</div>
+              </div>
+              <ChevronRight size={16} className="dash-resume-cta-arrow" />
+            </Link>
+          )}
 
           <div className="dash-view-tabs">
             <button className={`dash-view-tab${view === 'matches' ? ' active' : ''}`} onClick={() => setView('matches')}>

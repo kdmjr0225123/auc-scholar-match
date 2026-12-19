@@ -13,6 +13,9 @@ import Profile from "./pages/Profile";
 import Dashboard from "./pages/Dashboard";
 import ResumeReview from "./pages/ResumeReview";
 import Admin from "./pages/Admin";
+import ProHub from "./pages/pro/ProHub";
+import ResumeStrengthen from "./pages/pro/ResumeStrengthen";
+import EssayWorkspace from "./pages/pro/EssayWorkspace";
 import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -53,6 +56,21 @@ const App = () => (
               <Route path="/resume-review" element={
                 <ProtectedRoute>
                   <ResumeReview />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro" element={
+                <ProtectedRoute>
+                  <ProHub />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro/resume/:scholarshipId" element={
+                <ProtectedRoute>
+                  <ResumeStrengthen />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro/essays/:essayId" element={
+                <ProtectedRoute>
+                  <EssayWorkspace />
                 </ProtectedRoute>
               } />
               <Route path="/console" element={
