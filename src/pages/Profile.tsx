@@ -5,19 +5,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Link } from 'react-router-dom';
 import '@/styles/elevaid.css';
 import { ArrowLeft, Check, Star, User, Upload, FileText, X, Loader2 } from 'lucide-react';
+import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME, getSchoolTheme } from '@/lib/schoolTheme';
 
 const RESUME_MAX_BYTES = 8 * 1024 * 1024; // 8MB
 const RESUME_ACCEPT_EXT = ['pdf', 'doc', 'docx'];
 
 const SCHOOLS = Object.values(SCHOOL_THEME);
-
-const MAJORS = [
-  'Computer Science', 'Business Administration', 'Biology', 'Psychology',
-  'Engineering', 'Communications', 'Education', 'Pre-Med',
-  'Political Science', 'Mathematics', 'Nursing', 'Economics',
-  'English', 'Sociology', 'Other',
-];
 
 const YEARS = [
   { value: '2027', label: 'Class of 2027' },

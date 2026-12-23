@@ -92,6 +92,7 @@ export default function Dashboard() {
   const [view, setView] = useState<'matches' | 'applied'>('matches');
   const [revealed, setRevealed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [foundingNumber, setFoundingNumber] = useState<number | null>(null);
   const [slowLoad, setSlowLoad] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -107,6 +108,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (user) loadData();
+  }, [user]);
+
+  // Decorative only: if this fails, the badge just doesn't show.
+  useEffect(() => {
+    if (!user) return;
+    void (supabase as any).rpc('my_founding_number')
+      .then(({ data }: { data: number | null }) => setFoundingNumber(data ?? null));
   }, [user]);
 
   useEffect(() => {
@@ -513,6 +521,11 @@ export default function Dashboard() {
             <div className="reveal-head">
               <div className="reveal-label">Scholarships matched to your profile</div>
               {theme && <div className="reveal-school-tag">{theme.short}</div>}
+              {foundingNumber && (
+                <div className="reveal-school-tag" style={{ marginLeft: theme ? '0.4rem' : 0, background: 'var(--ev-gold)', color: 'var(--ev-navy-deep)', border: '1px solid var(--ev-gold)' }}>
+                  Founding member {foundingNumber}
+                </div>
+              )}
             </div>
             <div className="reveal-amount">${animatedTotal.toLocaleString()}</div>
             <div className="reveal-sub">
