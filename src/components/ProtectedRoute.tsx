@@ -14,7 +14,10 @@ export default function ProtectedRoute({ children, requiredRole, ownerOnly = fal
   const { user, loading, userRole, isOwner } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const studentPreview = isOwner && userRole === 'admin' && location.pathname === '/dashboard' && new URLSearchParams(location.search).get('preview') === '1';
+  // Owner preview works on every student route (dashboard, Pro, profile,
+  // resume review), not just /dashboard. ownerOnly routes are unaffected,
+  // and preview=1 alone grants nothing to non-owners.
+  const studentPreview = isOwner && userRole === 'admin' && !ownerOnly && new URLSearchParams(location.search).get('preview') === '1';
 
   useEffect(() => {
     if (!loading) {
