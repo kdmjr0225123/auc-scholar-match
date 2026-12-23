@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -208,6 +208,7 @@ function ConsoleStyles() {
 
 export default function Admin() {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [gate, setGate] = useState<GateState>('loading');
   const [activeView, setActiveView] = useState<ViewKey>('overview');
@@ -241,6 +242,16 @@ export default function Admin() {
   const lastActivity = useRef(Date.now());
   const lastRefresh = useRef(0);
   const pageSize = 12;
+
+  const handleSignOut = useCallback(async () => {
+    // End the server-side PIN session first (best effort), then clear the
+    // auth session and go to the public landing. Previously this only
+    // called signOut() and stayed on /console, so ProtectedRoute sent the
+    // owner to sign-in where a lingering session restored to /console.
+    await supabase.functions.invoke('admin-verify-pin', { body: { action: 'lock' } }).catch(() => undefined);
+    await signOut();
+    navigate('/', { replace: true });
+  }, [navigate, signOut]);
 
   const handleLock = useCallback(async () => {
     await supabase.functions.invoke('admin-verify-pin', { body: { action: 'lock' } });
@@ -684,7 +695,7 @@ export default function Admin() {
             </div>
           </>
         )}
-        <button className="console-side-bottom" style={{ margin: '25px auto 0', border: 0, background: 'transparent' }} onClick={() => { void signOut(); }}>
+        <button className="console-side-bottom" style={{ margin: '25px auto 0', border: 0, background: 'transparent' }} onClick={() => { void handleSignOut(); }}>
           <LogOut size={14} /> Sign out
         </button>
       </section>
@@ -716,7 +727,7 @@ export default function Admin() {
           <Link to="/dashboard?preview=1"><ArrowUpRight size={15} />View as student</Link>
           <button onClick={() => { setPinEntryMode('change'); setNewPin(''); setConfirmPin(''); }}><LockKeyhole size={15} />Set PIN</button>
           <button onClick={() => void handleLock()}><LockKeyhole size={15} />Lock console</button>
-          <button onClick={() => { void signOut(); }}><LogOut size={15} />Sign out</button>
+          <button onClick={() => { void handleSignOut(); }}><LogOut size={15} />Sign out</button>
         </div>
       </aside>
       <div className="console-main">
