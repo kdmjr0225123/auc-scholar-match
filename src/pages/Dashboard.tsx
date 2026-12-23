@@ -12,6 +12,7 @@ import { checkEligibility } from '@/lib/eligibility';
 import { formatDeadline } from '@/lib/dates';
 import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
+import { previewSuffix } from '@/lib/preview';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -93,6 +94,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const previewMode = isOwner && userRole === 'admin' && new URLSearchParams(location.search).get('preview') === '1';
+  const pv = previewSuffix(location.search);
   const { toast } = useToast();
   const { isPro } = useProAccess();
   const [loading, setLoading] = useState(true);
@@ -590,10 +592,10 @@ export default function Dashboard() {
             <span className="dash-wordmark">Elevaid</span>
           </Link>
           <div className="dash-nav-r">
-            <Link className="ev-btn ev-btn-outline-light" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to="/resume-review">
+            <Link className="ev-btn ev-btn-outline-light" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to={`/resume-review${pv}`}>
               Resume review
             </Link>
-            <Link className="ev-btn ev-btn-outline-light dash-nav-profile-link" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to="/profile">Profile</Link>
+            <Link className="ev-btn ev-btn-outline-light dash-nav-profile-link" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to={`/profile${pv}`}>Profile</Link>
             <button className="ev-btn ev-btn-ghost-light" style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }} onClick={handleSignOut}>Sign Out</button>
           </div>
         </nav>
@@ -629,7 +631,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <Link to="/resume-review" className="dash-resume-cta">
+          <Link to={`/resume-review${pv}`} className="dash-resume-cta">
             <div className="dash-resume-cta-icon"><FileText size={18} /></div>
             <div className="dash-resume-cta-text">
               <div className="dash-resume-cta-title">Review your resume</div>
@@ -639,7 +641,7 @@ export default function Dashboard() {
           </Link>
 
           {isPro && (
-            <Link to="/pro" className="dash-resume-cta">
+            <Link to={`/pro${pv}`} className="dash-resume-cta">
               <div className="dash-resume-cta-icon"><GraduationCap size={18} /></div>
               <div className="dash-resume-cta-text">
                 <div className="dash-resume-cta-title">Elevaid Pro</div>
@@ -669,7 +671,7 @@ export default function Dashboard() {
               <div className="dash-empty">
                 <h3>No matches yet</h3>
                 <p>Try updating your profile — we add new scholarships regularly.</p>
-                <Link to="/profile"><button className="ev-btn ev-btn-dark">Update Profile</button></Link>
+                <Link to={`/profile${pv}`}><button className="ev-btn ev-btn-dark">Update Profile</button></Link>
               </div>
             ) : openMatches.length === 0 ? (
               <div className="dash-empty">
@@ -789,11 +791,11 @@ export default function Dashboard() {
         </div>
 
         <nav className="dash-tabbar" aria-label="Primary">
-          <Link className="dash-tab active" to="/dashboard" style={{ color: theme ? theme.deep : 'var(--ev-ink)' }}>
+          <Link className="dash-tab active" to={`/dashboard${pv}`} style={{ color: theme ? theme.deep : 'var(--ev-ink)' }}>
             <Star size={19} strokeWidth={2.25} />
             Matches
           </Link>
-          <Link className="dash-tab" to="/profile">
+          <Link className="dash-tab" to={`/profile${pv}`}>
             <User size={19} strokeWidth={2.25} />
             Profile
           </Link>
