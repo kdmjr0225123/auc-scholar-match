@@ -128,7 +128,6 @@ export interface AdviceEdit {
   type?: string;
   comment?: string;
   replacement?: string;
-  [key: string]: unknown;
 }
 
 // Drop edits whose comment tells the student to add something already on
