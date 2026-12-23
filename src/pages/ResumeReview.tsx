@@ -7,6 +7,7 @@ import '@/styles/elevaid.css';
 import { ArrowLeft, Sparkles, RefreshCw, Loader2, FileText, AlertCircle, UploadCloud, ShieldCheck, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react';
 import { StudentProfile, ResumeReview as ResumeReviewRow, ReviewFixPriority, ResumeEdit } from '@/types/database';
 import { previewSuffix } from '@/lib/preview';
+import { detectResumeFacts, reconcileAdviceText, reconcileEdits } from '@/lib/resumeAdvice';
 
 const CATEGORY_LABELS: Record<string, string> = {
   ats_readability: 'ATS Readability',
@@ -275,12 +276,16 @@ export default function ResumeReview() {
     if (!review?.resume_text || !review.edits?.length) {
       return { segments: [] as Segment[], unmatchedNotes: [] as { edit: ResumeEdit; number: number }[], topPriority: [] as ResumeEdit[] };
     }
-    const { matches, unmatchedIndexes } = findAnchorMatches(review.resume_text, review.edits);
+    // Drop stale advice ("Add GPA" when a GPA is on the page) at render
+    // time too — reviews stored before the server-side reconciliation
+    // shipped would otherwise keep contradicting the verified panel.
+    const visibleEdits = reconcileEdits(review.edits, detectResumeFacts(review.resume_text));
+    const { matches, unmatchedIndexes } = findAnchorMatches(review.resume_text, visibleEdits);
     const segs = buildSegments(review.resume_text, matches);
     const matchedCount = matches.length;
-    const unmatched = unmatchedIndexes.map((editIndex, i) => ({ edit: review.edits[editIndex], number: matchedCount + i + 1 }));
-    const high = review.edits.filter(e => e.priority === 'high').slice(0, 4);
-    const fallback = high.length > 0 ? high : review.edits.slice(0, 3);
+    const unmatched = unmatchedIndexes.map((editIndex, i) => ({ edit: visibleEdits[editIndex], number: matchedCount + i + 1 }));
+    const high = visibleEdits.filter(e => e.priority === 'high').slice(0, 4);
+    const fallback = high.length > 0 ? high : visibleEdits.slice(0, 3);
     return { segments: segs, unmatchedNotes: unmatched, topPriority: fallback };
   }, [review]);
 
@@ -291,6 +296,14 @@ export default function ResumeReview() {
   // Deterministic, code-checked facts about the resume (not LLM-judged) —
   // the "verified facts" panel below is what turns the score from a claim
   // into something a student (or a career-services partner) can check.
+  const resumeFacts = review?.resume_text ? detectResumeFacts(review.resume_text) : null;
+  const displaySummary = review?.summary && resumeFacts
+    ? reconcileAdviceText(review.summary, resumeFacts)
+    : review?.summary;
+  const displayTailoredNote = review?.tailored_note && resumeFacts
+    ? reconcileAdviceText(review.tailored_note, resumeFacts)
+    : review?.tailored_note;
+
   const checks = (review?.checks as any) || null;
   const hasChecks = !!checks && Object.keys(checks).length > 0;
 
@@ -492,7 +505,7 @@ export default function ResumeReview() {
                         <div className="rr-score-of">/ 100</div>
                       </div>
                       <div>
-                        <div className="rr-summary">{review.summary || 'Here’s how your resume scored.'}</div>
+                        <div className="rr-summary">{displaySummary || 'Here’s how your resume scored.'}</div>
                         <div className="rr-meta">Reviewed {new Date(review.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
                       </div>
                     </div>
@@ -512,12 +525,12 @@ export default function ResumeReview() {
                     </div>
                   </div>
 
-                  {review.tailored_note && (
+                  {displayTailoredNote && (
                     <div className="rr-tailored">
                       <Sparkles size={16} className="rr-tailored-icon" />
                       <div>
                         <div className="rr-tailored-label">For you, specifically</div>
-                        <div className="rr-tailored-text">{review.tailored_note}</div>
+                        <div className="rr-tailored-text">{displayTailoredNote}</div>
                       </div>
                     </div>
                   )}
@@ -547,6 +560,29 @@ export default function ResumeReview() {
                             {checks.sections_found?.length > 0 && (
                               <> ({checks.sections_found.map((s: string) => SECTION_DISPLAY_LABELS[s] || s).join(', ')})</>
                             )}.
+                          </span>
+                        </div>
+                      )}
+
+                      {typeof checks.has_gpa === 'boolean' && (
+                        <div className="rr-check-row">
+                          {checks.has_gpa
+                            ? <CheckCircle2 size={16} className="rr-check-icon ok" />
+                            : <AlertTriangle size={16} className="rr-check-icon warn" />}
+                          <span>
+                            {checks.has_gpa
+                              ? 'GPA found on the page.'
+                              : "No GPA found — if yours is 3.0 or higher, add it under Education."}
+                          </span>
+                        </div>
+                      )}
+
+                      {(checks.has_github_link || checks.has_linkedin_link) && (
+                        <div className="rr-check-row">
+                          <CheckCircle2 size={16} className="rr-check-icon ok" />
+                          <span>
+                            {[checks.has_github_link ? 'GitHub' : null, checks.has_linkedin_link ? 'LinkedIn' : null]
+                              .filter(Boolean).join(' and ')} link{checks.has_github_link && checks.has_linkedin_link ? 's' : ''} found.
                           </span>
                         </div>
                       )}
