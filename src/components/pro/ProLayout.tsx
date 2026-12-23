@@ -1,0 +1,64 @@
+import { ReactNode } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, Loader2, Lock } from 'lucide-react';
+import { scoreColor } from '@/lib/proClient';
+import { useProAccess } from '@/hooks/useProAccess';
+import '@/styles/elevaid.css';
+import '@/styles/pro.css';
+
+interface ProLayoutProps {
+  backTo: string;
+  backLabel: string;
+  wide?: boolean;
+  children: ReactNode;
+}
+
+/** Page chrome for every Pro page, plus the gate for students without Pro. */
+export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps) {
+  const navigate = useNavigate();
+  const { isPro, loading } = useProAccess();
+
+  return (
+    <div className="ev-reset ev-shell-light">
+      <nav className="ev-nav ev-nav-light pro-nav">
+        <button className="pro-back" onClick={() => navigate(backTo)}>
+          <ArrowLeft size={15} /> {backLabel}
+        </button>
+        <span className="pro-tag">Pro</span>
+      </nav>
+      <main className={`pro-body${wide ? ' pro-body-wide' : ''}`}>
+        {loading ? (
+          <div className="pro-empty"><Loader2 className="animate-spin" size={22} /></div>
+        ) : isPro ? (
+          children
+        ) : (
+          <ProGate />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function ProGate() {
+  return (
+    <div className="ev-card-light pro-card pro-empty">
+      <div className="pro-tile-icon" style={{ margin: '0 auto 1rem' }}><Lock size={18} /></div>
+      <h1 className="pro-title" style={{ fontSize: '1.25rem' }}>Elevaid Pro is in pilot</h1>
+      <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>
+        Free Elevaid finds the money. Pro helps you win it: resume coaching for each scholarship and essay critique
+        that keeps every word yours. We're opening it to a first group of students this term.
+      </p>
+      <Link to="/dashboard"><button className="ev-btn ev-btn-dark">Back to your matches</button></Link>
+    </div>
+  );
+}
+
+export function ScoreRing({ score, label = 'of 100' }: { score: number; label?: string }) {
+  const color = scoreColor(score);
+  return (
+    <div className="pro-score-ring" style={{ borderColor: color }}>
+      <span className="pro-score-num" style={{ color }}>{score}</span>
+      <span className="pro-score-of">{label}</span>
+    </div>
+  );
+}
