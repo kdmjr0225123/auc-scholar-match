@@ -179,3 +179,141 @@ export interface Database {
     };
   };
 }
+
+// ---------------------------------------------------------------------------
+// Elevaid Pro (Phase 1). See supabase/migrations/20261219120000_pro_tier_phase1.sql
+// ---------------------------------------------------------------------------
+
+export type ProSource = 'pilot' | 'school_sponsor' | 'paid';
+
+export interface ProEntitlement {
+  user_id: string;
+  source: ProSource;
+  sponsor_school: School | null;
+  granted_at: string;
+  expires_at: string | null;
+}
+
+export interface Essay {
+  id: string;
+  user_id: string;
+  scholarship_id: string | null;
+  title: string;
+  prompt: string;
+  word_limit: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EssayDraftKind = 'outline' | 'draft';
+
+export interface EssayDraft {
+  id: string;
+  essay_id: string;
+  user_id: string;
+  version: number;
+  kind: EssayDraftKind;
+  body: string;
+  word_count: number;
+  created_at: string;
+}
+
+export type EssayNoteKind = 'vague' | 'generic' | 'missing_story' | 'off_prompt' | 'strength';
+
+export interface EssayNote {
+  anchor: string;
+  kind: EssayNoteKind;
+  comment: string;
+  question: string;
+}
+
+export interface EssayScoreChange { key: string; from: number; to: number; }
+
+export interface EssayCritique {
+  id: string;
+  essay_id: string;
+  draft_id: string;
+  user_id: string;
+  previous_critique_id: string | null;
+  scores: Record<string, number>;
+  overall_score: number;
+  notes: EssayNote[];
+  questions: string[];
+  summary: string | null;
+  comparison: {
+    previous_overall: number;
+    scores: { improved: EssayScoreChange[]; regressed: EssayScoreChange[]; unchanged: string[] };
+    got_stronger: string[];
+    still_needs_work: string[];
+  } | null;
+  guardrail: {
+    redactions?: number;
+    notes_dropped?: number;
+    length_status?: 'no_limit' | 'short' | 'within' | 'over';
+    word_count?: number;
+    word_limit?: number | null;
+  };
+  model: string;
+  rubric_version: string;
+  created_at: string;
+}
+
+export interface StudentStory {
+  id: string;
+  user_id: string;
+  title: string;
+  summary: string;
+  created_at: string;
+}
+
+export interface EssayStoryLink {
+  essay_id: string;
+  story_id: string;
+  user_id: string;
+}
+
+export type CriterionKey = 'field' | 'service' | 'leadership' | 'gpa' | 'need';
+
+export interface CriterionMapEntry {
+  key: CriterionKey;
+  label: string;
+  emphasis: 'stated' | 'implied' | 'not_mentioned';
+  detail: string;
+  coverage: 'strong' | 'weak' | 'missing';
+  evidence: string[];
+  note: string;
+}
+
+export interface ResumeFlag {
+  kind: 'gap' | 'weak_line' | 'missing_evidence';
+  criterion: CriterionKey;
+  impact: 'high' | 'medium' | 'low';
+  anchor: string;
+  issue: string;
+  why: string;
+  how_to_fix: string;
+}
+
+export interface ScholarshipResumeReview {
+  id: string;
+  user_id: string;
+  scholarship_id: string;
+  previous_review_id: string | null;
+  resume_source: 'profile_pdf' | 'pasted';
+  resume_text: string;
+  fit_score: number;
+  criteria_map: CriterionMapEntry[];
+  flags: ResumeFlag[];
+  gpa_advice: { decision: 'show' | 'omit' | 'unknown'; student_gpa: number | null; min_gpa: number | null; reason: string };
+  improvement: {
+    fit_from: number;
+    fit_to: number;
+    criteria: { improved: EssayScoreChange[]; regressed: EssayScoreChange[]; unchanged: string[] };
+    resolved_flags: string[];
+  } | null;
+  guardrail: { redactions?: number; anchors_dropped?: number };
+  summary: string | null;
+  model: string;
+  rubric_version: string;
+  created_at: string;
+}
