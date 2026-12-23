@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -22,12 +22,19 @@ import Terms from "./pages/Terms";
 import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
+import { isPreview } from "@/lib/preview";
 
 const queryClient = new QueryClient();
 
 function LandingRoute() {
   const { user, loading, userRole, isOwner } = useAuth();
-  if (!loading && user && isOwner && userRole === "admin") return <Navigate to="/console" replace />;
+  const location = useLocation();
+  // Owner normally lands on /console, but ?preview=1 lets them view their
+  // own landing page (and the public match teaser) signed in, consistent
+  // with ProtectedRoute studentPreview. Grants nothing to non-owners:
+  // they see the public landing either way.
+  const ownerPreview = isOwner && userRole === "admin" && isPreview(location.search);
+  if (!loading && user && isOwner && userRole === "admin" && !ownerPreview) return <Navigate to="/console" replace />;
   return <Landing />;
 }
 

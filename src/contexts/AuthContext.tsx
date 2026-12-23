@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AppRole } from '@/types/database';
@@ -72,10 +72,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
   const signOut = async () => {
-    await supabase.auth.signOut();
+    // Global sign-out revokes the refresh token server-side, but supabase-js
+    // keeps the local session when that request errors (network, 5xx) — and
+    // the error was previously ignored, so the persisted session restored
+    // on the next page and bounced the owner straight back to /console.
+    // Fall back to a local sign-out, then purge any persisted auth keys so
+    // sign-out always sticks locally even if the server is unreachable.
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Storage unavailable (private mode etc.) — local state below still clears.
+    }
     setUser(null);
     setSession(null);
     setUserRole(null);
+    setLoading(false);
   };
   return (
     <AuthContext.Provider value={{ user, session, loading, userRole, isOwner, signUp, signIn, signOut }}>
