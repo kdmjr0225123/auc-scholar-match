@@ -159,7 +159,7 @@ export default function Profile() {
       if (error) throw error;
       track('profile_updated', { school: form.school });
       toast({ title: 'Profile updated', description: 'Your matches have been refreshed.' });
-      window.location.href = '/dashboard';
+      window.location.href = `/dashboard${pv}`;
     } catch (err: any) {
       console.error('Save error:', err);
       toast({ variant: 'destructive', title: 'Error saving profile', description: 'Please try again.' });
@@ -272,7 +272,7 @@ export default function Profile() {
             borderBottomColor: theme ? theme.light : 'var(--ev-border)',
           }}
         >
-          <button className="pr-back" onClick={() => { window.location.href = '/dashboard'; }}>
+          <button className="pr-back" onClick={() => { window.location.href = `/dashboard${pv}`; }}>
             <ArrowLeft size={15} /> Back
           </button>
           <div className="pr-title">
