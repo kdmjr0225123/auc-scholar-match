@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { formatDate, formatDeadline } from '@/lib/dates';
+import MatchPreview from '@/components/MatchPreview';
 import {
   GraduationCap,
   ClipboardList,
@@ -122,6 +123,8 @@ export default function Landing() {
           </div>
         </div>
 
+        <MatchPreview onCreateAccount={go} />
+
         {preview.length > 0 && (
           <div className="ev-preview-wrap">
             <div className="ev-preview-label">How a match looks — real scholarships currently live</div>
@@ -207,3 +210,4 @@ export default function Landing() {
     </div>
   );
 }
+
