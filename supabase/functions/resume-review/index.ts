@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getDocumentProxy } from "https://esm.sh/unpdf@0.12.1";
 import { extractResumeLayoutText } from "../_shared/resume-text.ts";
+import { detectResumeFacts, reconcileAdviceText, reconcileEdits } from "../_shared/resume-advice.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -124,20 +125,24 @@ const CORE_SECTIONS = ["education", "experience"];
 
 interface DeterministicChecks {
   has_contact_info: boolean;
+  has_gpa: boolean;
+  has_github_link: boolean;
+  has_linkedin_link: boolean;
   sections_found: string[];
   sections_expected: string[];
   quantified_terms_per_100_words: number;
   word_count: number;
   anchors_verified: number;
   anchors_total: number;
+  edits_dropped_stale: number;
 }
 
-function computeDeterministicChecks(resumeText: string): Omit<DeterministicChecks, "anchors_verified" | "anchors_total"> {
+function computeDeterministicChecks(resumeText: string): Omit<DeterministicChecks, "anchors_verified" | "anchors_total" | "edits_dropped_stale"> {
   const words = resumeText.trim().split(/\s+/).filter(Boolean);
   const wordCount = words.length;
 
-  const hasContactInfo =
-    /[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(resumeText) || /\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(resumeText);
+  const facts = detectResumeFacts(resumeText);
+  const hasContactInfo = facts.has_contact_info;
 
   const sectionsFound = Object.keys(SECTION_PATTERNS).filter((key) => SECTION_PATTERNS[key].test(resumeText));
 
@@ -150,6 +155,9 @@ function computeDeterministicChecks(resumeText: string): Omit<DeterministicCheck
 
   return {
     has_contact_info: hasContactInfo,
+    has_gpa: facts.has_gpa,
+    has_github_link: facts.has_github_link,
+    has_linkedin_link: facts.has_linkedin_link,
     sections_found: sectionsFound,
     sections_expected: Object.keys(SECTION_PATTERNS),
     quantified_terms_per_100_words: quantifiedTermsPer100Words,
@@ -164,7 +172,7 @@ function computeDeterministicChecks(resumeText: string): Omit<DeterministicCheck
 // no numbers in it can't score high on impact.
 function applyDeterministicGuardrails(
   categoryScores: Record<string, number>,
-  checks: Omit<DeterministicChecks, "anchors_verified" | "anchors_total">,
+  checks: Omit<DeterministicChecks, "anchors_verified" | "anchors_total" | "edits_dropped_stale">,
 ): Record<string, number> {
   const capped = { ...categoryScores };
   const missingCore = CORE_SECTIONS.filter((s) => !checks.sections_found.includes(s));
@@ -347,6 +355,22 @@ serve(async (req: Request) => {
     const gpaLabel = profile.gpa != null ? Number(profile.gpa).toFixed(1) : "an unspecified GPA";
     const studentContext = `Student context: ${majorLabel} major at ${schoolLabel}, ${gradYearLabel}, GPA ${gpaLabel}.`;
 
+    // Deterministically verified as already on the page. The rubric pushes
+    // the model toward "surface your GPA / add a GitHub link" tailoring;
+    // without this it happily advises adding things that are already there
+    // (seen live: "Add GPA" + "Include a GitHub link" on a resume with
+    // both). Prevention here, plus reconcileEdits below as the guarantee.
+    const verifiedPresent = [
+      deterministicChecks.has_gpa ? "GPA" : null,
+      deterministicChecks.has_github_link ? "GitHub link" : null,
+      deterministicChecks.has_linkedin_link ? "LinkedIn link" : null,
+      deterministicChecks.has_contact_info ? "contact info" : null,
+      ...deterministicChecks.sections_found.map((s) => `${s} section`),
+    ].filter(Boolean);
+    const verifiedContext = verifiedPresent.length > 0
+      ? `\nVerified already present on the resume (code-checked, do NOT advise adding these or claim they are missing): ${verifiedPresent.join(", ")}.`
+      : "";
+
     // Groq's free tier is fast but not instant — bound the call so a stalled
     // upstream request fails fast with a clear message instead of riding out
     // the edge function's own wall-clock limit.
@@ -372,7 +396,7 @@ serve(async (req: Request) => {
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: REVIEW_SYSTEM_PROMPT },
-            { role: "user", content: `${studentContext}\n\nResume text:\n\n${submittedText}` },
+            { role: "user", content: `${studentContext}${verifiedContext}\n\nResume text:\n\n${submittedText}` },
           ],
         }),
       });
@@ -453,17 +477,25 @@ serve(async (req: Request) => {
     // shipped to the client: the manuscript view should never show a
     // critique it can't actually point to.
     const anchorsTotal = candidateEdits.length;
-    const edits = candidateEdits.filter((e) => findAnchorSpan(submittedText, e.anchor) !== null);
-    const anchorsVerified = edits.length;
+    const anchoredEdits = candidateEdits.filter((e) => findAnchorSpan(submittedText, e.anchor) !== null);
+    const anchorsVerified = anchoredEdits.length;
+
+    // Reconcile advice against extracted facts: never tell a student to
+    // add a GPA / GitHub link / section / contact info that is already
+    // detected on the page. The verified-facts panel and the coach's
+    // notes must not contradict each other.
+    const resumeFacts = detectResumeFacts(submittedText);
+    const edits = reconcileEdits(anchoredEdits, resumeFacts);
 
     const checks: DeterministicChecks = {
       ...deterministicChecks,
       anchors_verified: anchorsVerified,
       anchors_total: anchorsTotal,
+      edits_dropped_stale: anchoredEdits.length - edits.length,
     };
 
-    const summary = String(parsed.summary || "").slice(0, 500);
-    const tailoredNote = String(parsed.tailored_note || "").slice(0, 600);
+    const summary = reconcileAdviceText(String(parsed.summary || "").slice(0, 500), resumeFacts);
+    const tailoredNote = reconcileAdviceText(String(parsed.tailored_note || "").slice(0, 600), resumeFacts);
 
     const { data: inserted, error: insertError } = await admin
       .from("resume_reviews")
