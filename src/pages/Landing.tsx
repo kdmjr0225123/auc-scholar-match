@@ -19,9 +19,9 @@ const SCHOOLS = Object.values(SCHOOL_THEME);
 
 const STEPS = [
   { n: '01', Icon: ClipboardList, title: 'Build your profile', body: 'School, GPA, major, graduation year. Under 2 minutes — no essay, no guesswork.' },
-  { n: '02', Icon: Zap, title: 'Matched instantly', body: 'Every active scholarship checked against your exact qualifications in real time.' },
-  { n: '03', Icon: CheckCircle2, title: 'See why you qualify', body: 'Full eligibility breakdown on every match — GPA, school, major — explained before you apply.' },
-  { n: '04', Icon: RefreshCw, title: 'Always current', body: 'New scholarships added regularly. Expired listings are removed automatically overnight, so you never chase a dead link.' },
+  { n: '02', Icon: Zap, title: 'See your matches', body: 'Every active scholarship checked against your school, GPA, and major. Each match shows which requirements you meet, when it is due, and when the link was last checked.' },
+  { n: '03', Icon: CheckCircle2, title: 'Apply with the full picture', body: 'No dead links and no guessing about eligibility. Expired listings come down automatically, so what you see is what is open.' },
+  { n: '04', Icon: RefreshCw, title: 'Get help winning it', body: 'Elevaid Pro strengthens your resume for each application and critiques your essays. It coaches — it never writes for you. Your words stay yours.' },
 ];
 
 interface PreviewScholarship {
@@ -90,12 +90,12 @@ export default function Landing() {
         <div className="ev-hero-wrap">
           <div className="ev-hero-grid">
             <div>
-              <div className="ev-kicker">Morehouse <span>·</span> Spelman <span>·</span> Clark Atlanta <span>·</span> Morris Brown</div>
+              <div className="ev-kicker">Built for the Atlanta University Center</div>
               <h1>
                 The scholarships<br />that fit you<br /><em>were always there.</em>
               </h1>
               <p className="ev-hero-sub">
-                Elevaid matches AUC students to scholarships they actually qualify for — and shows exactly why. Two minutes. No guessing.
+                Elevaid matches Morehouse, Spelman, Clark Atlanta, and Morris Brown students to scholarships they actually qualify for — and shows exactly why, requirement by requirement. Two minutes. Free, always.
               </p>
               <div className="ev-hero-cta-row">
                 <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
@@ -168,7 +168,7 @@ export default function Landing() {
             <div className="ev-how-head">
               <div className="ev-eyebrow">How it works</div>
               <div className="ev-heading ev-how-title">Not a search engine.<br />A matching system.</div>
-              <p className="ev-sub ev-how-sub">Every major institution has people whose job is finding money for their clients. AUC students never had that. Until now.</p>
+              <p className="ev-sub ev-how-sub">Scholarship money is out there for AUC students every year. Most of it is missed not for lack of merit, but because nobody put the right listing in front of the right student in time. That is the whole job here.</p>
             </div>
             <div className="ev-steps">
               {STEPS.map(s => (
@@ -184,9 +184,47 @@ export default function Landing() {
           </div>
         </div>
 
+
+        <div className="ev-founder-wrap">
+          <div className="ev-section ev-container">
+            <div className="ev-eyebrow">Built in the AUC</div>
+            <div className="ev-heading ev-founder-title">Built by a Morehouse senior,<br />for the schools across the street.</div>
+            <div className="ev-founder-body">
+              <p>
+                Elevaid started with a simple frustration: students at Morehouse, Spelman, Clark Atlanta,
+                and Morris Brown qualify for money they never hear about, while generic scholarship sites
+                bury them in listings they were never eligible for. So this was built for the Atlanta
+                University Center first — not adapted for it later.
+              </p>
+              <p>
+                Two commitments come with that. Elevaid is free for students, always — finding the money
+                should not cost money. And when Pro helps with a resume or an essay, it coaches and
+                critiques; it never writes for you. The application that gets submitted is still yours.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="ev-founding-wrap">
+          <div className="ev-founding-inner">
+            <div>
+              <div className="ev-eyebrow ev-eyebrow-dark">Founding Circle</div>
+              <div className="ev-founding-title">The first cohort is forming now.</div>
+              <p className="ev-founding-body">
+                Twenty-five AUC students will make up Elevaid's founding cohort, with Pro free for the
+                pilot term. Seats are invite-based while the pilot runs. Create your account to see your
+                matches today — founding invites go out from there.
+              </p>
+            </div>
+            <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
+              Create My Account <ArrowRight size={15} />
+            </button>
+          </div>
+        </div>
+
         <div className="ev-cta-bottom">
           <h2>Your money is<br /><em>already out there.</em></h2>
-          <p>Millions in scholarship money goes unclaimed every year. The students who find it aren't smarter — they just had access.</p>
+          <p>Scholarship money goes unclaimed every year because the right students never saw it. See what is already matched to you.</p>
           <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
             Find My Scholarships — It's Free <ArrowRight size={15} />
           </button>
@@ -202,7 +240,7 @@ export default function Landing() {
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </div>
-          <div className="ev-foot-copy">Built for AUC students · © 2026 Elevaid</div>
+          <div className="ev-foot-copy">Built in the Atlanta University Center · © 2026 Elevaid</div>
         </div>
     </div>
   );
