@@ -13,6 +13,10 @@ import Profile from "./pages/Profile";
 import Dashboard from "./pages/Dashboard";
 import ResumeReview from "./pages/ResumeReview";
 import Admin from "./pages/Admin";
+import Invite from "./pages/Invite";
+import ProHub from "./pages/pro/ProHub";
+import ResumeStrengthen from "./pages/pro/ResumeStrengthen";
+import EssayWorkspace from "./pages/pro/EssayWorkspace";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import ResetPassword from "./pages/ResetPassword";
@@ -38,6 +42,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<LandingRoute />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/invite/:code" element={<Invite />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               {/* Public on purpose: a recovery session must reach this form
@@ -61,6 +66,21 @@ const App = () => (
               <Route path="/resume-review" element={
                 <ProtectedRoute>
                   <ResumeReview />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro" element={
+                <ProtectedRoute>
+                  <ProHub />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro/resume/:scholarshipId" element={
+                <ProtectedRoute>
+                  <ResumeStrengthen />
+                </ProtectedRoute>
+              } />
+              <Route path="/pro/essays/:essayId" element={
+                <ProtectedRoute>
+                  <EssayWorkspace />
                 </ProtectedRoute>
               } />
               <Route path="/console" element={
