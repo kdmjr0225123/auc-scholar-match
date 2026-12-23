@@ -157,7 +157,7 @@ export default function Auth() {
   };
 
   return (
-      <div className="ev-reset ev-shell-dark auth-shell">
+    <div className="ev-reset ev-shell-dark auth-shell">
       <div className="auth-bg">
         <div className="ev-card-dark auth-card">
           <div className="auth-top">
@@ -262,6 +262,6 @@ export default function Auth() {
         </div>
       </div>
       <LegalFooter />
-      </div>
+    </div>
   );
 }
