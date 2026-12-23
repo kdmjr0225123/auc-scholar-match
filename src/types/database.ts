@@ -317,3 +317,22 @@ export interface ScholarshipResumeReview {
   rubric_version: string;
   created_at: string;
 }
+
+// ---------------------------------------------------------------------------
+// Application outcomes (won-dollar capture for pilot numbers).
+// See supabase/migrations/20261223120000_application_outcomes.sql
+// ---------------------------------------------------------------------------
+
+export type OutcomeKind = 'won' | 'lost' | 'waitlisted' | 'no_response';
+
+export interface ApplicationOutcome {
+  id: string;
+  user_id: string;
+  scholarship_id: string;
+  outcome: OutcomeKind;
+  /** Amount the student confirmed they won; only set when outcome is 'won'. */
+  award_amount_snapshot: number | null;
+  reported_at: string;
+  created_at: string;
+  updated_at: string;
+}

@@ -27,6 +27,15 @@ interface AppliedScholarship {
   scholarship: Scholarship;
 }
 
+type OutcomeKind = 'won' | 'lost' | 'waitlisted' | 'no_response';
+interface ApplicationOutcome {
+  scholarship_id: string;
+  outcome: OutcomeKind;
+  award_amount_snapshot: number | string | null;
+}
+// application_outcomes isn't in the generated types yet.
+const outcomesTable = () => (supabase as any).from('application_outcomes');
+
 function useCounter(target: number, duration: number, trigger: boolean) {
   const [value, setValue] = useState(0);
   useEffect(() => {
@@ -96,6 +105,10 @@ export default function Dashboard() {
   const [revealed, setRevealed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [foundingNumber, setFoundingNumber] = useState<number | null>(null);
+  const [outcomes, setOutcomes] = useState<Map<string, ApplicationOutcome>>(new Map());
+  const [outcomeBusyId, setOutcomeBusyId] = useState<string | null>(null);
+  const [wonDraftId, setWonDraftId] = useState<string | null>(null);
+  const [wonAmount, setWonAmount] = useState('');
   const [slowLoad, setSlowLoad] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -188,6 +201,13 @@ export default function Dashboard() {
         .map((a: any) => ({ applicationId: a.id, appliedAt: a.applied_at, scholarship: a.scholarships as Scholarship }));
       setApplied(appliedList);
       setAppliedIds(new Set(appliedList.map(a => a.scholarship.id)));
+
+      // Outcomes are best-effort: if the migration hasn't landed yet the
+      // prompt simply doesn't render, the rest of the dashboard must not fail.
+      const { data: outcomesData } = await outcomesTable()
+        .select('scholarship_id, outcome, award_amount_snapshot')
+        .eq('user_id', user.id);
+      setOutcomes(new Map((outcomesData ?? []).map((o: ApplicationOutcome) => [o.scholarship_id, o])));
     } catch (err: any) {
       setLoadError(true);
       toast({ variant: 'destructive', title: 'Error loading data', description: err.message });
@@ -265,6 +285,37 @@ export default function Dashboard() {
       toast({ variant: 'destructive', title: 'Error updating application', description: err.message });
     } finally {
       setMarkingId(null);
+    }
+  };
+
+  const handleReportOutcome = async (scholarship: Scholarship, outcome: OutcomeKind, amount?: number) => {
+    if (!user) return;
+    setOutcomeBusyId(scholarship.id);
+    try {
+      const row = {
+        user_id: user.id,
+        scholarship_id: scholarship.id,
+        outcome,
+        award_amount_snapshot: outcome === 'won' ? (amount ?? scholarship.award_amount ?? 0) : null,
+        reported_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await outcomesTable()
+        .upsert(row, { onConflict: 'user_id,scholarship_id' });
+      if (error) throw error;
+      setOutcomes(prev => new Map(prev).set(scholarship.id, row));
+      setWonDraftId(null);
+      track('outcome_reported', { outcome, award_amount: row.award_amount_snapshot });
+      toast({
+        title: outcome === 'won' ? 'Congratulations — recorded' : 'Thanks for reporting back',
+        description: outcome === 'won'
+          ? `${scholarship.name} counted toward dollars won by Elevaid students.`
+          : 'It helps us show schools real outcomes, not just matches.',
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Could not save outcome', description: err.message });
+    } finally {
+      setOutcomeBusyId(null);
     }
   };
 
@@ -462,6 +513,26 @@ export default function Dashboard() {
         .dc-unmark:hover:not(:disabled) { color: var(--ev-ink); }
         .dc-unmark:disabled { opacity: 0.6; cursor: not-allowed; }
 
+        .dc-outcome { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--ev-border-light); }
+        .dc-outcome-q { font-size: 0.78rem; font-weight: 700; color: var(--ev-ink); font-family: var(--ev-font-display); margin-bottom: 0.5rem; }
+        .dc-outcome-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .dc-outcome-btn {
+          background: none; border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-full);
+          padding: 0.45rem 0.85rem; font-size: 0.78rem; font-weight: 600; color: var(--ev-ink);
+          cursor: pointer; transition: all 0.15s; min-height: 44px;
+        }
+        .dc-outcome-btn:hover:not(:disabled) { border-color: var(--ev-gold-border); color: var(--ev-gold-600); }
+        .dc-outcome-btn.won { background: #0A1628; border-color: #0A1628; color: #E8B84B; }
+        .dc-outcome-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .dc-outcome-amount { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.5rem; }
+        .dc-outcome-amount label { font-size: 0.7rem; font-weight: 600; color: var(--ev-ink-faint); }
+        .dc-outcome-amount input {
+          width: 7.5rem; padding: 0.45rem 0.6rem; font-size: 0.78rem; font-variant-numeric: tabular-nums;
+          border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-md); color: var(--ev-ink);
+        }
+        .dc-outcome-done { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; color: var(--ev-ink); }
+        .dc-outcome-done .amt { color: var(--ev-gold-600); font-variant-numeric: tabular-nums; }
+
         .dash-empty { text-align: center; padding: 4rem 2rem; }
         .dash-empty h3 { font-family: var(--ev-font-display); font-size: 1.15rem; font-weight: 700; color: var(--ev-ink); margin-bottom: 0.5rem; }
         .dash-empty p { font-size: 0.85rem; color: var(--ev-ink-faint); margin-bottom: 1.5rem; }
@@ -649,6 +720,52 @@ export default function Dashboard() {
                       <div className="dc-trust-line"><Calendar size={12} /> {formatDue(a.scholarship.deadline)}</div>
                       <div className="dc-trust-line"><CheckCircle2 size={12} /> Applied {formatShortDate(parseDate(a.appliedAt) ?? new Date(a.appliedAt))}</div>
                     </div>
+                    {(() => {
+                      const outcome = outcomes.get(a.scholarship.id);
+                      const deadline = parseDate(a.scholarship.deadline);
+                      const pastDeadline = deadline !== null && differenceInCalendarDays(deadline, new Date()) < 0;
+                      if (outcome) {
+                        return (
+                          <div className="dc-outcome">
+                            <div className="dc-outcome-done">
+                              <CheckCircle2 size={13} />
+                              {outcome.outcome === 'won' ? <>Won <span className="amt">${Number(outcome.award_amount_snapshot ?? 0).toLocaleString()}</span></>
+                                : outcome.outcome === 'lost' ? "Didn't get it"
+                                : outcome.outcome === 'waitlisted' ? 'Waitlisted'
+                                : 'Still waiting'}
+                            </div>
+                          </div>
+                        );
+                      }
+                      if (!pastDeadline) return null;
+                      const busy = outcomeBusyId === a.scholarship.id;
+                      return (
+                        <div className="dc-outcome">
+                          <div className="dc-outcome-q">How did this one go?</div>
+                          <div className="dc-outcome-actions">
+                            <button type="button" className="dc-outcome-btn won" disabled={busy}
+                              onClick={() => { setWonDraftId(a.scholarship.id); setWonAmount(String(a.scholarship.award_amount ?? '')); }}>
+                              Won{a.scholarship.award_amount ? ` $${a.scholarship.award_amount.toLocaleString()}` : ''}
+                            </button>
+                            <button type="button" className="dc-outcome-btn" disabled={busy}
+                              onClick={() => handleReportOutcome(a.scholarship, 'lost')}>Didn't get it</button>
+                            <button type="button" className="dc-outcome-btn" disabled={busy}
+                              onClick={() => handleReportOutcome(a.scholarship, 'no_response')}>Still waiting</button>
+                          </div>
+                          {wonDraftId === a.scholarship.id && (
+                            <div className="dc-outcome-amount">
+                              <label htmlFor={`won-amount-${a.scholarship.id}`}>Amount won ($)</label>
+                              <input id={`won-amount-${a.scholarship.id}`} type="number" min="0" inputMode="numeric"
+                                value={wonAmount} onChange={e => setWonAmount(e.target.value)} />
+                              <button type="button" className="dc-outcome-btn won" disabled={busy}
+                                onClick={() => handleReportOutcome(a.scholarship, 'won', Math.max(0, Number(wonAmount) || 0))}>
+                                {busy ? 'Saving…' : 'Save'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div className="dc-spacer" />
                     {a.scholarship.application_url && (
                       <a className="ev-btn ev-btn-outline-light ev-btn-block" href={a.scholarship.application_url} target="_blank" rel="noopener noreferrer">
