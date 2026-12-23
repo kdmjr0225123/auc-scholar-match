@@ -154,6 +154,7 @@ export default function Landing() {
             <div>
               <div className="ev-stat-hero-n">{stats ? `$${stats.totalMatched.toLocaleString()}+` : '—'}</div>
               <div className="ev-stat-hero-l">Currently matched and waiting to be claimed</div>
+              <div className="ev-stat-note">Even a $500 award is worth applying for — borrowed instead, that $500 costs far more than $500 by the time the loan is repaid.</div>
             </div>
             <div className="ev-stat-list">
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats ? stats.scholarships : '—'}</span><span className="ev-stat-list-l">Active scholarships</span></div>
@@ -184,6 +185,39 @@ export default function Landing() {
           </div>
         </div>
 
+
+
+        <div className="ev-diff-wrap">
+          <div className="ev-section ev-container">
+            <div className="ev-eyebrow">How Elevaid is different</div>
+            <div className="ev-heading ev-diff-title">A short, verified list beats<br />a million stale listings.</div>
+            <p className="ev-sub ev-diff-sub">
+              The big scholarship aggregators compete on database size. Elevaid competes on whether you
+              can actually win what you see — built for four schools, checked link by link.
+            </p>
+            <div className="ev-diff-table" role="table" aria-label="Elevaid compared with big scholarship aggregators">
+              <div className="ev-diff-row ev-diff-head" role="row">
+                <span role="columnheader"></span>
+                <span role="columnheader">Elevaid</span>
+                <span role="columnheader">Big aggregators</span>
+              </div>
+              {[
+                ['Listings', 'Verified live, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
+                ['Where Apply goes', 'Directly to the scholarship sponsor', 'Through layers of aggregator and lead-gen pages'],
+                ['Your data', 'Never sold. Matching only, for the four AUC schools', 'Shared with colleges and marketers as the business model'],
+                ['Matching', 'AUC-only: your school, GPA, and major checked requirement by requirement', 'Generic filters for every student everywhere'],
+                ['Application help', 'Pro coaches your resume and essays — it never writes for you', 'Sweepstakes entries and generic tips'],
+                ['Price for students', 'Free, always. Pro is built to be sponsored by schools, not sold to students', 'Free to browse, paid for with your information'],
+              ].map(([label, us, them]) => (
+                <div className="ev-diff-row" role="row" key={label}>
+                  <span className="ev-diff-label" role="rowheader">{label}</span>
+                  <span className="ev-diff-us" role="cell">{us}</span>
+                  <span className="ev-diff-them" role="cell">{them}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
 
         <div className="ev-founder-wrap">
           <div className="ev-section ev-container">
