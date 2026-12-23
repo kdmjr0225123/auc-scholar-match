@@ -76,7 +76,7 @@ export default function Landing() {
   const goSignIn = () => navigate('/auth?mode=signin');
 
   return (
-      <div className="ev-reset ev-shell-light">
+    <div className="ev-reset ev-shell-light">
         <nav className="ev-nav ev-nav-light">
           <a className="ev-logo ev-logo-ink" href="/">
             <span className="ev-logo-mark"><GraduationCap size={16} strokeWidth={2.25} /></span>
@@ -211,6 +211,6 @@ export default function Landing() {
           </div>
           <div className="ev-foot-copy">Built for AUC students · © 2026 Elevaid</div>
         </div>
-      </div>
+    </div>
   );
 }
