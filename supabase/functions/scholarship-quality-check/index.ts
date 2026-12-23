@@ -1,5 +1,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { qualityVerdict, deadlinePassed, type QualityFailure } from "../_shared/pipeline-gates.ts";
+
+// Pipeline hygiene (2026-12-23): this legacy checker aligns with
+// scholarship-audit's philosophy — live rows are NEVER hard-deleted.
+// Hard failures (dead URL, past deadline, aggregator, ineligible schools,
+// not-open description) soft-deactivate to quarantined. Soft failures
+// (missing/invalid deadline, bare CAPTCHA markers, network timeouts) are
+// logged and the row keeps its current state: a rolling-deadline award or
+// a reCAPTCHA on an application form is not grounds to remove a listing.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -48,16 +57,21 @@ const NOT_CURRENTLY_OPEN_PHRASES = [
   "not currently accepting",
 ];
 
-const CAPTCHA_MARKERS = [
-  "captcha",
+// Challenge pages that block the content. A reCAPTCHA on an application
+// form is normal and is NOT a wall, so bare "captcha" only counts when the
+// page has almost no readable content (mirrors scholarship-audit).
+const CAPTCHA_WALL_MARKERS = [
   "are you a human",
   "are you human",
   "verify you are human",
-  "cloudflare",
-  "recaptcha",
-  "hcaptcha",
   "checking your browser",
+  "enable javascript and cookies to continue",
+  "ddos-guard",
+  "cf-challenge",
+  "attention required! | cloudflare",
 ];
+const CAPTCHA_WEAK_MARKERS = ["captcha", "recaptcha", "hcaptcha", "just a moment"];
+const CAPTCHA_WALL_MAX_TEXT = 1500;
 
 interface Scholarship {
   id: string;
@@ -69,6 +83,7 @@ interface Scholarship {
   application_url: string | null;
   is_active: boolean | null;
   pipeline_status: string | null;
+  link_status: string | null;
 }
 
 interface EligibilityRule {
@@ -85,13 +100,12 @@ interface RunResult {
   reason: string;
 }
 
-// Gate 1: deadline must not have already passed.
-function checkDeadline(deadline: string | null): { ok: boolean; reason?: string } {
-  if (!deadline) return { ok: false, reason: "Missing deadline" };
-  const d = new Date(deadline);
-  if (isNaN(d.getTime())) return { ok: false, reason: "Invalid deadline" };
-  const now = new Date();
-  if (d < now) return { ok: false, reason: `Deadline already passed (${deadline})` };
+// Gate 1: deadline must not have already passed. Missing/invalid deadline
+// is soft (may be rolling; flagged in the admin console, never removed).
+function checkDeadline(deadline: string | null): { ok: boolean; hard?: boolean; reason?: string } {
+  if (!deadline) return { ok: false, hard: false, reason: "Missing deadline (kept live; may be rolling)" };
+  if (isNaN(new Date(deadline).getTime())) return { ok: false, hard: false, reason: "Invalid deadline (kept live)" };
+  if (deadlinePassed(deadline)) return { ok: false, hard: true, reason: `Deadline already passed (${deadline})` };
   return { ok: true };
 }
 
@@ -128,21 +142,21 @@ function checkDescription(description: string | null): { ok: boolean; reason?: s
 
 // Gate 3: URL must return a real 200, not be CAPTCHA-walled, and not
 // silently redirect off to a generic homepage on a different host.
-async function checkLink(url: string | null): Promise<{ ok: boolean; status: string; reason?: string }> {
-  if (!url) return { ok: false, status: "broken", reason: "Missing application URL" };
+async function checkLink(url: string | null): Promise<{ ok: boolean; hard?: boolean; status: string; reason?: string }> {
+  if (!url) return { ok: false, hard: true, status: "broken", reason: "Missing application URL" };
 
   let originalHost = "";
   try {
     originalHost = new URL(url).hostname;
   } catch {
-    return { ok: false, status: "broken", reason: "Malformed application URL" };
+    return { ok: false, hard: true, status: "broken", reason: "Malformed application URL" };
   }
 
   const isAggregator = AGGREGATOR_DOMAINS.some(
     (domain) => originalHost === domain || originalHost.endsWith(`.${domain}`),
   );
   if (isAggregator) {
-    return { ok: false, status: "aggregator", reason: `Points to a third-party listing site (${originalHost}), not the sponsor's direct application page` };
+    return { ok: false, hard: true, status: "aggregator", reason: `Points to a third-party listing site (${originalHost}), not the sponsor's direct application page` };
   }
 
   const controller = new AbortController();
@@ -158,10 +172,10 @@ async function checkLink(url: string | null): Promise<{ ok: boolean; status: str
     clearTimeout(timeout);
 
     if (res.status === 404 || res.status === 410) {
-      return { ok: false, status: "broken", reason: `URL returns ${res.status}` };
+      return { ok: false, hard: true, status: "broken", reason: `URL returns ${res.status}` };
     }
     if (res.status >= 400) {
-      return { ok: false, status: "broken", reason: `URL returns HTTP ${res.status}` };
+      return { ok: false, hard: true, status: "broken", reason: `URL returns HTTP ${res.status}` };
     }
 
     const finalUrl = res.url || url;
@@ -178,12 +192,15 @@ async function checkLink(url: string | null): Promise<{ ok: boolean; status: str
     // Redirected to a different domain's root — almost always means the
     // deep link died and the site bounced us to its homepage.
     if (finalHost !== originalHost && (finalPath === "" || finalPath === "/")) {
-      return { ok: false, status: "redirected", reason: `Redirected off-site to homepage (${finalHost})` };
+      return { ok: false, hard: true, status: "redirected", reason: `Redirected off-site to homepage (${finalHost})` };
     }
 
     const bodyText = (await res.text()).slice(0, 20000).toLowerCase();
-    if (CAPTCHA_MARKERS.some((m) => bodyText.includes(m))) {
-      return { ok: false, status: "captcha", reason: "CAPTCHA / bot-check wall detected" };
+    const readableText = bodyText.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const wallHit = CAPTCHA_WALL_MARKERS.find((m) => bodyText.includes(m))
+      ?? (readableText.length < CAPTCHA_WALL_MAX_TEXT ? CAPTCHA_WEAK_MARKERS.find((m) => bodyText.includes(m)) : undefined);
+    if (wallHit) {
+      return { ok: false, hard: true, status: "captcha", reason: `CAPTCHA / bot-check wall blocks the page ("${wallHit}")` };
     }
 
     // Same-host redirect to bare root is a softer signal of a dead deep
@@ -197,7 +214,7 @@ async function checkLink(url: string | null): Promise<{ ok: boolean; status: str
         }
       })();
       if (originalPath !== "/" && originalPath !== "") {
-        return { ok: false, status: "redirected", reason: "Redirected to site root instead of the scholarship page" };
+        return { ok: false, hard: true, status: "redirected", reason: "Redirected to site root instead of the scholarship page" };
       }
     }
 
@@ -205,9 +222,9 @@ async function checkLink(url: string | null): Promise<{ ok: boolean; status: str
   } catch (err) {
     clearTimeout(timeout);
     if (err instanceof Error && err.name === "AbortError") {
-      return { ok: false, status: "timeout", reason: "Request timed out" };
+      return { ok: false, hard: false, status: "timeout", reason: "Request timed out (kept live; retry next run)" };
     }
-    return { ok: false, status: "broken", reason: `URL unreachable: ${String(err)}` };
+    return { ok: false, hard: false, status: "timeout", reason: `URL unreachable, may be transient (kept live): ${String(err)}` };
   }
 }
 
@@ -272,18 +289,22 @@ serve(async () => {
     const descriptionCheck = checkDescription(scholarship.description);
 
     // Don't bother validating the link if the deadline has already fully
-    // passed — that's terminal regardless of what the URL does.
-    const deadlinePassed = scholarship.deadline ? new Date(scholarship.deadline) < new Date() : true;
-    const linkCheck = deadlinePassed
-      ? { ok: false, status: "unchecked", reason: undefined as string | undefined }
+    // passed — that's terminal regardless of what the URL does. A missing
+    // deadline is NOT terminal: the link still gets checked.
+    const isPastDeadline = deadlinePassed(scholarship.deadline);
+    const linkCheck = isPastDeadline
+      ? { ok: false, hard: false, status: "unchecked", reason: undefined as string | undefined }
       : await checkLink(scholarship.application_url);
 
-    const failures = [deadlineCheck, schoolCheck, descriptionCheck, linkCheck]
-      .filter((c) => !c.ok)
-      .map((c) => c.reason)
-      .filter(Boolean) as string[];
-
-    const passed = failures.length === 0;
+    const failureList: QualityFailure[] = [
+      ...(deadlineCheck.ok ? [] : [{ reason: deadlineCheck.reason!, hard: deadlineCheck.hard ?? true }]),
+      ...(schoolCheck.ok ? [] : [{ reason: schoolCheck.reason!, hard: true }]),
+      ...(descriptionCheck.ok ? [] : [{ reason: descriptionCheck.reason!, hard: true }]),
+      ...(linkCheck.ok || !linkCheck.reason ? [] : [{ reason: linkCheck.reason, hard: linkCheck.hard ?? true }]),
+    ];
+    const failures = failureList.map((f) => f.reason);
+    const verdict = qualityVerdict(failureList);
+    const passed = verdict === "pass";
 
     if (passed) {
       approved++;
@@ -297,15 +318,27 @@ serve(async () => {
           link_checked_at: new Date().toISOString(),
         })
         .eq("id", scholarship.id);
+    } else if (verdict === "keep") {
+      // Soft failures only: log and leave the row exactly as it is. It
+      // stays live (or pending) and is re-checked next run.
+      noteLines.push(`${scholarship.name}: kept live despite ${failures.join(" | ")}`);
+      await supabase.from("pipeline_runs").insert({
+        scholarship_id: scholarship.id,
+        scholarship_name: scholarship.name,
+        passed: false,
+        link_status: linkCheck.status,
+        reason: `Kept live (soft failures only): ${failures.join(" | ")}`,
+      });
+      await supabase
+        .from("scholarships")
+        .update({ link_checked_at: new Date().toISOString() })
+        .eq("id", scholarship.id);
+      continue;
     } else {
-      if (deadlinePassed) deactivated++;
+      if (isPastDeadline) deactivated++;
       else quarantined++;
       noteLines.push(`${scholarship.name}: ${failures.join(" | ")}`);
 
-      // Log the audit record BEFORE deleting — pipeline_runs.scholarship_id
-      // is ON DELETE SET NULL specifically so this history survives the
-      // scholarship's removal, with scholarship_name denormalized here so
-      // "what was this and why did it go" stays answerable afterward.
       await supabase.from("pipeline_runs").insert({
         scholarship_id: scholarship.id,
         scholarship_name: scholarship.name,
@@ -314,10 +347,19 @@ serve(async () => {
         reason: failures.join(" | "),
       });
 
-      // Hard delete rather than soft-quarantine: a scholarship that fails
-      // any gate should not linger in the inventory at all. Cascades to
-      // its eligibility_rules row automatically.
-      await supabase.from("scholarships").delete().eq("id", scholarship.id);
+      // Soft-deactivate, never hard-delete: quarantine keeps
+      // student_applications links and the audit trail, and an admin can
+      // restore the row if the gate was wrong.
+      await supabase
+        .from("scholarships")
+        .update({
+          is_active: false,
+          pipeline_status: "quarantined",
+          quarantine_reason: failures.join(" | ").slice(0, 1000),
+          link_status: linkCheck.status === "unchecked" ? (scholarship.link_status ?? "broken") : linkCheck.status,
+          link_checked_at: new Date().toISOString(),
+        })
+        .eq("id", scholarship.id);
       continue;
     }
 
@@ -361,3 +403,4 @@ serve(async () => {
     { status: 200 },
   );
 });
+

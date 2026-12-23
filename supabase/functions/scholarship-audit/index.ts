@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
+import { testCoverage, isDuplicateScholarship } from "../_shared/pipeline-gates.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
 // rows (deactivate on failure). Live rows are never deleted: deactivation keeps
@@ -170,15 +171,13 @@ function testSchoolEligibility(eligibleSchools: string[]): CriterionResult {
     : fail(`No overlap with target schools -- eligible: ${eligibleSchools.join(", ")}`);
 }
 
-function testMatchesSomeStudent(eligibleSchools: string[], eligibleMajors: string[], minGpa: number | null, students: Record<string, unknown>[]): CriterionResult {
-  if (students.length === 0) return pass("No enrolled students yet -- gate skipped");
-  const ok = students.some((s) => {
-    if (eligibleSchools.length > 0 && !eligibleSchools.includes(s.school as string)) return false;
-    if (eligibleMajors.length > 0 && !eligibleMajors.includes(s.major as string)) return false;
-    if (minGpa && (s.gpa as number) < minGpa) return false;
-    return true;
-  });
-  return ok ? pass("Matches at least one enrolled student") : hold("Zero current students match this scholarship");
+function testMatchesSomeStudent(eligibleSchools: string[], eligibleMajors: string[], minGpa: number | null, students: Record<string, unknown>[], synthetic: Record<string, unknown>[] = []): CriterionResult {
+  // Coverage, not current enrollment: real profiles, then synthetic canary
+  // profiles, then plausibility. A niche award must not hold forever just
+  // because today's (mostly tester) profiles don't match it. Only
+  // restrictions no AUC undergrad could satisfy fail this gate.
+  const r = testCoverage(eligibleSchools, eligibleMajors, minGpa, students, synthetic);
+  return r.pass ? pass(r.reason) : hold(r.reason);
 }
 
 type LinkTests = { url_present: CriterionResult; not_aggregator: CriterionResult; url_resolves: CriterionResult; no_redirect: CriterionResult; no_captcha: CriterionResult; no_malware: CriterionResult };
@@ -386,7 +385,7 @@ function aiQueue<T>(fn: () => Promise<T>): Promise<T> {
 
 // ---------------------------------------------------------------------------
 
-async function auditLive(s: Record<string, unknown>, rules: Record<string, unknown> | null, students: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
+async function auditLive(s: Record<string, unknown>, rules: Record<string, unknown> | null, students: Record<string, unknown>[], synthetic: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
   const eligibleSchools = (rules?.eligible_schools as string[] | null) ?? [];
   const eligibleMajors = (rules?.eligible_majors as string[] | null) ?? [];
   const minGpa = (rules?.min_gpa as number | null) ?? (s.min_gpa as number | null) ?? null;
@@ -400,7 +399,7 @@ async function auditLive(s: Record<string, unknown>, rules: Record<string, unkno
     lead_gen: testLeadGen((s.name as string) ?? "", (s.provider as string) ?? "", hostOf(url)),
     page_lead_gen: testPageLeadGen(pageText),
     school_eligibility: testSchoolEligibility(eligibleSchools),
-    matches_students: testMatchesSomeStudent(eligibleSchools, eligibleMajors, minGpa, students),
+    matches_students: testMatchesSomeStudent(eligibleSchools, eligibleMajors, minGpa, students, synthetic),
     ...link,
   };
   // Live rows: only hard failures deactivate. Holds (e.g. a timeout) are logged.
@@ -420,7 +419,7 @@ async function auditLive(s: Record<string, unknown>, rules: Record<string, unkno
 
 // Pure evaluation of a staged row, including the pre-publish run-through.
 // No database writes, so it also powers dry-run test cases.
-async function evaluateStaged(s: Record<string, unknown>, students: Record<string, unknown>[]) {
+async function evaluateStaged(s: Record<string, unknown>, students: Record<string, unknown>[], synthetic: Record<string, unknown>[] = []) {
   const url = (s.application_url ?? s.source_url) as string | null;
   const { tests: link, pageText } = await testLink(url);
   let eligibility: IngestClassification | null = null;
@@ -436,7 +435,7 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
     description: testDescription(description),
     eligibility: testEligibility(text),
     lead_gen: testLeadGen(name, provider, hostOf(url)),
-    matches_students: testMatchesSomeStudent([], [], (s.min_gpa as number | null) ?? null, students),
+    matches_students: testMatchesSomeStudent([], [], (s.min_gpa as number | null) ?? null, students, synthetic),
     ...link,
     page_lead_gen: testPageLeadGen(pageText),
   };
@@ -460,11 +459,20 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
   return { url, name, criteria, eligibility, ...summarize(criteria) };
 }
 
-async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
-  const { url, name, criteria, eligibility, passed, hardFail, failures } = await evaluateStaged(s, students);
+async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], synthetic: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
+  const { url, name, criteria, eligibility, passed, hardFail, failures } = await evaluateStaged(s, students, synthetic);
   const now = new Date().toISOString();
 
   if (passed && criteria.ai_run_through?.pass === true && eligibility && eligibility.holdReasons.length === 0) {
+    // Dedupe: the same award staged twice (different source URLs) must not
+    // promote twice and double-count in the listed total. Normalized
+    // name+provider identity, checked against active rows; a partial
+    // unique index (migration 20261223130000) backstops races.
+    const { data: activeRows } = await supabase.from("scholarships").select("name, provider").eq("is_active", true);
+    if (isDuplicateScholarship({ name, provider: s.provider as string }, (activeRows ?? []) as { name: string; provider: string }[])) {
+      await supabase.from("scholarship_staging").update({ status: "rejected", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `duplicate: an active scholarship with this name and provider already exists (${name} / ${s.provider})` }).eq("id", s.id);
+      return { outcome: "rejected" as const, criteria };
+    }
     const awardRaw = s.award_amount as string | null;
     const awardNum = awardRaw ? parseFloat(String(awardRaw).replace(/[^0-9.]/g, "")) : null;
     const { data: promoted, error } = await supabase.from("scholarships").insert({
@@ -541,13 +549,15 @@ serve(async (req) => {
 
   const { data: students } = await supabase.from("student_profiles").select("id, school, major, gpa, graduation_year");
   const allStudents = (students ?? []) as Record<string, unknown>[];
+  const { data: synthetic } = await supabase.from("synthetic_profiles").select("school, major, gpa, graduation_year");
+  const syntheticProfiles = (synthetic ?? []) as Record<string, unknown>[];
 
   // Dry run: evaluate test cases (row-shaped objects) with the full staged
   // gate, including the pre-publish run-through. Writes nothing.
   if (body.dry_run === true) {
     const cases = Array.isArray(body.cases) ? body.cases as Record<string, unknown>[] : [];
     const results = await runPool(cases, async (c) => {
-      const r = await evaluateStaged(c, allStudents);
+      const r = await evaluateStaged(c, allStudents, syntheticProfiles);
       const wouldPromote = r.passed && r.criteria.ai_run_through?.pass === true && !!r.eligibility && r.eligibility.holdReasons.length === 0;
       return { name: r.name, url: r.url, outcome: wouldPromote ? "promote" : r.hardFail ? "reject" : "hold", failures: r.failures, ai: r.criteria.ai_run_through?.reason ?? null, eligibility: r.eligibility };
     });
@@ -561,12 +571,12 @@ serve(async (req) => {
   const live = (liveRows ?? []) as Record<string, unknown>[];
   const liveResults = await runPool(live, async (s) => {
     const { data: rules } = await supabase.from("eligibility_rules").select("*").eq("scholarship_id", s.id).maybeSingle();
-    return { s, r: await auditLive(s, rules, allStudents, supabase) };
+    return { s, r: await auditLive(s, rules, allStudents, syntheticProfiles, supabase) };
   });
 
   const { data: stagedRows } = await supabase.from("scholarship_staging").select("*").eq("status", "needs_review");
   const staged = (stagedRows ?? []) as Record<string, unknown>[];
-  const stagedResults = await runPool(staged, async (s) => ({ s, r: await auditStaged(s, allStudents, supabase) }));
+  const stagedResults = await runPool(staged, async (s) => ({ s, r: await auditStaged(s, allStudents, syntheticProfiles, supabase) }));
 
   const deactivated = liveResults.filter((x) => x.r.deactivated);
   const promoted = stagedResults.filter((x) => x.r.outcome === "promoted");
@@ -586,3 +596,4 @@ serve(async (req) => {
 
   return new Response(JSON.stringify({ session_id: sessionId, live_checked: live.length, deactivated: deactivated.length, staged_checked: staged.length, promoted: promoted.length, held: held.length, rejected: rejected.length, expired: expired.length, notes }), { status: 200, headers: { "Content-Type": "application/json" } });
 });
+
