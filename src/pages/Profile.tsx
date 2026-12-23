@@ -7,6 +7,7 @@ import '@/styles/elevaid.css';
 import { ArrowLeft, Check, Star, User, Upload, FileText, X, Loader2 } from 'lucide-react';
 import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME, getSchoolTheme } from '@/lib/schoolTheme';
+import { track } from '@/lib/analytics';
 
 const RESUME_MAX_BYTES = 8 * 1024 * 1024; // 8MB
 const RESUME_ACCEPT_EXT = ['pdf', 'doc', 'docx'];
@@ -154,6 +155,7 @@ export default function Profile() {
         })
         .eq('user_id', user.id);
       if (error) throw error;
+      track('profile_updated', { school: form.school });
       toast({ title: 'Profile updated', description: 'Your matches have been refreshed.' });
       window.location.href = '/dashboard';
     } catch (err: any) {

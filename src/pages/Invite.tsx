@@ -7,6 +7,7 @@ import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { PREVIEW_GPA, previewMatches, type PreviewScholarship } from '@/lib/invitePreview';
 import type { School } from '@/types/database';
+import { track } from '@/lib/analytics';
 import '@/styles/elevaid.css';
 
 interface OpenInvite {
@@ -86,6 +87,7 @@ export default function Invite() {
         p_major: form.major, p_graduation_year: Number(form.year), p_gpa: Number(form.gpa),
       });
       if (claimError) throw new Error(claimError.message);
+      track('invite_claimed', { member_number: open?.member_number, school: form.school });
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');

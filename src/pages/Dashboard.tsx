@@ -11,6 +11,7 @@ import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
 import { formatDeadline } from '@/lib/dates';
 import { useProAccess } from '@/hooks/useProAccess';
+import { track } from '@/lib/analytics';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -166,7 +167,14 @@ export default function Dashboard() {
         .from('scholarships').select('*, eligibility_rules (*)').eq('is_active', true);
       if (scholarshipsError) throw scholarshipsError;
 
-      setMatched(calculateMatches(profileData as StudentProfile, scholarshipsData || []));
+      const matches = calculateMatches(profileData as StudentProfile, scholarshipsData || []);
+      setMatched(matches);
+      track('matches_viewed', {
+        school: (profileData as StudentProfile).school,
+        total: matches.length,
+        confirmed: matches.filter(m => !m.mayQualify).length,
+        may_qualify: matches.filter(m => m.mayQualify).length,
+      });
 
       const { data: appsData, error: appsError } = await supabase
         .from('student_applications')
@@ -229,6 +237,7 @@ export default function Dashboard() {
       if (error) throw error;
 
       setAppliedIds(prev => new Set(prev).add(scholarship.id));
+      track('marked_applied', { scholarship_id: scholarship.id, award_amount: scholarship.award_amount });
       setApplied(prev => [{ applicationId: data.id, appliedAt: data.applied_at, scholarship }, ...prev]);
       toast({ title: 'Marked as applied', description: `${scholarship.name} moved to your Applied section.` });
     } catch (err: any) {
@@ -340,7 +349,7 @@ export default function Dashboard() {
         )}
         <div className="dc-spacer" />
         {s.application_url && (
-          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer">
+          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer" onClick={() => track('apply_clicked', { scholarship_id: s.id, may_qualify: s.mayQualify, award_amount: s.award_amount })}>
             Apply <ExternalLink size={13} />
           </a>
         )}
