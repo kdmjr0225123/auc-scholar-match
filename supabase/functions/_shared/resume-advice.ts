@@ -80,6 +80,7 @@ function topic(mention: string, present: (facts: ResumeFacts) => boolean, sectio
     addPattern: sectionName
       ? new RegExp(`\\b${ADD_VERBS}\\s+(?:a\\s+|an\\s+|your\\s+|the\\s+)?${target}\\b`, "i")
       : new RegExp(`\\b${ADD_VERBS}\\b[^.!?]{0,30}?\\b${target}\\b`, "i"),
+    isSection: !!sectionName,
   };
 }
 
