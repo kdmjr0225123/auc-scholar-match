@@ -1,8 +1,9 @@
 import { ReactNode } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import { scoreColor } from '@/lib/proClient';
 import { useProAccess } from '@/hooks/useProAccess';
+import { previewSuffix } from '@/lib/preview';
 import '@/styles/elevaid.css';
 import '@/styles/pro.css';
 
@@ -16,12 +17,14 @@ interface ProLayoutProps {
 /** Page chrome for every Pro page, plus the gate for students without Pro. */
 export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const pv = previewSuffix(location.search);
   const { isPro, loading } = useProAccess();
 
   return (
     <div className="ev-reset ev-shell-light">
       <nav className="ev-nav ev-nav-light pro-nav">
-        <button className="pro-back" onClick={() => navigate(backTo)}>
+        <button className="pro-back" onClick={() => navigate(`${backTo}${pv}`)}>
           <ArrowLeft size={15} /> {backLabel}
         </button>
         <span className="pro-tag">Pro</span>
@@ -40,6 +43,8 @@ export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps)
 }
 
 function ProGate() {
+  const location = useLocation();
+  const pv = previewSuffix(location.search);
   return (
     <div className="ev-card-light pro-card pro-empty">
       <div className="pro-tile-icon" style={{ margin: '0 auto 1rem' }}><Lock size={18} /></div>
@@ -48,7 +53,7 @@ function ProGate() {
         Free Elevaid finds the money. Pro helps you win it: resume coaching for each scholarship and essay critique
         that keeps every word yours. We're opening it to a first group of students this term.
       </p>
-      <Link to="/dashboard"><button className="ev-btn ev-btn-dark">Back to your matches</button></Link>
+      <Link to={`/dashboard${pv}`}><button className="ev-btn ev-btn-dark">Back to your matches</button></Link>
     </div>
   );
 }
