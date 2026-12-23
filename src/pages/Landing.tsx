@@ -179,12 +179,6 @@ export default function Landing() {
                     <div className="ev-step-t"><s.Icon size={16} strokeWidth={2.25} color="var(--ev-gold-600)" />{s.title}</div>
                     <div className="ev-step-b">{s.body}</div>
                   </div>
-                  {(s.deadline || s.link_checked_at) && (
-                    <div className="ev-preview-trust">
-                      {s.deadline ? `Due ${formatDeadline(s.deadline)}` : 'No deadline listed'}
-                      {s.link_checked_at ? ` · Link checked ${formatDate(s.link_checked_at, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
