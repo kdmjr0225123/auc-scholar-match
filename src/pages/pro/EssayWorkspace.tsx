@@ -171,7 +171,7 @@ function EssayWorkspaceContent() {
         <div className="pro-note-comment" style={{ whiteSpace: 'pre-wrap' }}>{essay.prompt}</div>
       </div>
 
-      <div className="pro-actions" role="tablist" style={{ margin: '1.25rem 0 1rem' }}>
+      <div className="pro-actions pro-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'write'} className={`ev-btn ${tab === 'write' ? 'ev-btn-dark' : 'ev-btn-ghost-light'}`} onClick={() => setTab('write')}>Write</button>
         <button role="tab" aria-selected={tab === 'critique'} className={`ev-btn ${tab === 'critique' ? 'ev-btn-dark' : 'ev-btn-ghost-light'}`} onClick={() => setTab('critique')} disabled={critiques.length === 0}>
           Critique{critiques.length ? ` (${critiques.length})` : ''}

@@ -139,6 +139,17 @@ function ProHubContent() {
     setStorySummary('');
   };
 
+  const deleteEssay = async (essay: Essay) => {
+    if (!window.confirm(`Delete "${essay.title}"? Its drafts and critiques will be deleted too. This can't be undone.`)) return;
+    const { error } = await supabase.from('essays').delete().eq('id', essay.id);
+    if (error) {
+      toast({ variant: 'destructive', title: 'Couldn’t delete essay', description: error.message });
+      return;
+    }
+    setEssays(prev => prev.filter(e => e.id !== essay.id));
+    toast({ title: 'Essay deleted' });
+  };
+
   const deleteStory = async (id: string) => {
     const { error } = await supabase.from('student_stories').delete().eq('id', id);
     if (error) {
@@ -232,13 +243,18 @@ function ProHubContent() {
       ) : (
         <div className="pro-list">
           {essays.map(e => (
-            <Link key={e.id} to={`/pro/essays/${e.id}${pv}`} className="pro-row">
-              <div>
-                <div style={{ fontWeight: 600 }}>{e.title}</div>
-                <div className="pro-row-meta">{e.scholarship_name ?? 'Not linked'} · updated {new Date(e.updated_at).toLocaleDateString()}</div>
-              </div>
-              <ChevronRight size={16} />
-            </Link>
+            <div key={e.id} className="pro-row">
+              <Link to={`/pro/essays/${e.id}${pv}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{e.title}</div>
+                  <div className="pro-row-meta">{e.scholarship_name ?? 'Not linked'} · updated {new Date(e.updated_at).toLocaleDateString()}</div>
+                </div>
+                <ChevronRight size={16} style={{ flexShrink: 0 }} />
+              </Link>
+              <button className="ev-btn ev-btn-ghost-light" onClick={() => deleteEssay(e)} aria-label={`Delete essay ${e.title}`} style={{ flexShrink: 0 }}>
+                <Trash2 size={14} />
+              </button>
+            </div>
           ))}
           <div className="pro-actions" style={{ marginTop: '0.25rem' }}>
             <button className="ev-btn ev-btn-ghost-light" onClick={() => startEssay(null)}><Plus size={14} /> Start another essay</button>

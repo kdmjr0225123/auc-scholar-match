@@ -37,22 +37,6 @@ interface ApplicationOutcome {
 // application_outcomes isn't in the generated types yet.
 const outcomesTable = () => (supabase as any).from('application_outcomes');
 
-function useCounter(target: number, duration: number, trigger: boolean) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!trigger || target === 0) return;
-    let start = 0;
-    const step = target / (duration / 16);
-    const timer = setInterval(() => {
-      start = Math.min(start + step, target);
-      setValue(Math.floor(start));
-      if (start >= target) clearInterval(timer);
-    }, 16);
-    return () => clearInterval(timer);
-  }, [trigger, target, duration]);
-  return value;
-}
-
 // Deadlines are stored as plain dates (YYYY-MM-DD). `new Date('2027-03-01')`
 // parses that as UTC midnight, which renders as the previous day anywhere
 // west of UTC — parseISO treats a date-only string as local midnight instead.
@@ -104,7 +88,6 @@ export default function Dashboard() {
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [view, setView] = useState<'matches' | 'applied'>('matches');
-  const [revealed, setRevealed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [foundingNumber, setFoundingNumber] = useState<number | null>(null);
   const [outcomes, setOutcomes] = useState<Map<string, ApplicationOutcome>>(new Map());
@@ -122,7 +105,6 @@ export default function Dashboard() {
   // income, LGBTQ+...). Shown separately and never counted in the $ total.
   const mayMatches = matched.filter(m => !appliedIds.has(m.id) && m.mayQualify);
   const totalAvailable = openMatches.reduce((s, m) => s + (m.award_amount || 0), 0);
-  const animatedTotal = useCounter(totalAvailable, 1600, revealed);
 
   useEffect(() => {
     if (user) loadData();
@@ -152,13 +134,6 @@ export default function Dashboard() {
       supabase.removeChannel(channel);
     };
   }, [user]);
-
-  useEffect(() => {
-    if (!loading && matched.length > 0) {
-      const t = setTimeout(() => setRevealed(true), 250);
-      return () => clearTimeout(t);
-    }
-  }, [loading, matched.length]);
 
   const loadData = async () => {
     if (!user) return;
@@ -611,7 +586,7 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <div className="reveal-amount">${animatedTotal.toLocaleString()}</div>
+            <div className="reveal-amount">${totalAvailable.toLocaleString()}</div>
             <div className="reveal-sub">
               Open to you as a {profile && formatSchool(profile.school)} {profile?.major} student right now.
             </div>

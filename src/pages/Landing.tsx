@@ -34,7 +34,7 @@ interface PreviewScholarship {
 
 export default function Landing() {
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ scholarships: 0, totalMatched: 0, students: 0 });
+  const [stats, setStats] = useState<{ scholarships: number; totalMatched: number; students: number } | null>(null);
   const [preview, setPreview] = useState<PreviewScholarship[]>([]);
   useEffect(() => {
     const fetchData = async () => {
@@ -51,10 +51,9 @@ export default function Landing() {
       if (schData) {
         const total = schData.reduce((s: number, r: any) => s + (r.award_amount || 0), 0);
         setStats(prev => ({
-          ...prev,
           scholarships: schData.length,
           totalMatched: total,
-          students: studentCount ?? prev.students,
+          students: studentCount ?? prev?.students ?? 0,
         }));
       }
       if (previewData) {
@@ -105,7 +104,7 @@ export default function Landing() {
                 <button className="ev-hero-signin" onClick={goSignIn}>Already have an account? Sign in</button>
               </div>
               <div className="ev-hero-proof">
-                {stats.totalMatched > 0
+                {stats && stats.totalMatched > 0
                   ? `$${stats.totalMatched.toLocaleString()}+ matched across ${stats.scholarships} active scholarships · Free always for students`
                   : 'Free always for AUC students · matches in ~2 minutes'}
               </div>
@@ -153,11 +152,11 @@ export default function Landing() {
         <div className="ev-stats-wrap">
           <div className="ev-stats-inner">
             <div>
-              <div className="ev-stat-hero-n">${stats.totalMatched.toLocaleString()}+</div>
+              <div className="ev-stat-hero-n">{stats ? `$${stats.totalMatched.toLocaleString()}+` : '—'}</div>
               <div className="ev-stat-hero-l">Currently matched and waiting to be claimed</div>
             </div>
             <div className="ev-stat-list">
-              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats.scholarships}</span><span className="ev-stat-list-l">Active scholarships</span></div>
+              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats ? stats.scholarships : '—'}</span><span className="ev-stat-list-l">Active scholarships</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">2 min</span><span className="ev-stat-list-l">To see your matches</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">Free</span><span className="ev-stat-list-l">Always, for students</span></div>
             </div>

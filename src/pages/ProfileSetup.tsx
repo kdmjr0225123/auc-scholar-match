@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -8,6 +8,7 @@ import { GraduationCap, Check, Loader2 } from 'lucide-react';
 import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { track } from '@/lib/analytics';
+import { previewSuffix } from '@/lib/preview';
 
 const SCHOOLS = Object.values(SCHOOL_THEME);
 
@@ -23,6 +24,7 @@ const STEPS = ['name', 'school', 'major', 'year', 'gpa', 'loading'];
 export default function ProfileSetup() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const pv = previewSuffix(useLocation().search);
   const { toast } = useToast();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
@@ -90,7 +92,7 @@ export default function ProfileSetup() {
       await new Promise(resolve => setTimeout(resolve, remaining));
 
       track('profile_completed', { school: profileData.school });
-      navigate('/dashboard');
+      navigate(`/dashboard${pv}`);
     } catch (err: any) {
       console.error('Submit error:', err);
       toast({ variant: 'destructive', title: 'Something went wrong', description: 'Could not save your profile. Please try again.' });
