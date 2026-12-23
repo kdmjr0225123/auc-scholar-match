@@ -549,6 +549,55 @@ button:focus-visible {
 .auth-submit { margin-top: 1.1rem; padding: 0.9rem; min-height: 48px; }
 .auth-mode-btn { padding: 0.4rem 0.85rem; font-size: 0.75rem; min-height: 44px; }
 
+/* ---------- public match preview (no-account teaser) ---------- */
+.ev-teaser-wrap { background: var(--ev-bg-light); padding: 3rem 1.5rem 0; }
+.ev-teaser {
+  max-width: 760px; margin: 0 auto; background: var(--ev-surface-light);
+  border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-lg);
+  padding: 1.75rem 1.5rem;
+}
+.ev-teaser-title { font-size: 1.5rem; color: var(--ev-ink); margin: 0.5rem 0 0.5rem; }
+.ev-teaser-sub { font-size: 0.9375rem; margin: 0 0 1.5rem; max-width: 560px; }
+.ev-teaser-field { border: none; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
+.ev-teaser-legend {
+  display: block; font-size: 0.72rem; font-weight: 600; color: var(--ev-ink-faint);
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; padding: 0;
+}
+.ev-teaser-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ev-teaser-chip {
+  min-height: 48px; padding: 0.7rem 1.1rem; border-radius: var(--ev-radius-md);
+  border: 1px solid var(--ev-border-light); background: var(--ev-surface-light);
+  color: var(--ev-ink); font-family: var(--ev-font-body); font-weight: 600;
+  font-size: 0.875rem; cursor: pointer;
+}
+.ev-teaser-chip-on { background: var(--ev-navy-deep); border-color: var(--ev-navy-deep); color: #fff; }
+.ev-teaser-grid { display: grid; gap: 1rem; }
+@media (min-width: 640px) { .ev-teaser-grid { grid-template-columns: 1fr 1fr; } }
+.ev-teaser-select {
+  width: 100%; min-height: 48px; padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-md);
+  background: var(--ev-surface-light); color: var(--ev-ink);
+  font-family: var(--ev-font-body); font-size: 0.9375rem;
+}
+.ev-teaser-select:focus { border-color: var(--ev-gold-border); outline: 2px solid var(--ev-gold); outline-offset: 1px; }
+.ev-teaser-submit { min-height: 48px; width: 100%; }
+@media (min-width: 640px) { .ev-teaser-submit { width: auto; } }
+.ev-teaser-result { margin-top: 1.75rem; border-top: 1px solid var(--ev-border-light); padding-top: 1.5rem; }
+.ev-teaser-total {
+  font-family: var(--ev-font-display); font-size: 2.5rem; font-weight: 700;
+  color: var(--ev-navy-deep); font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.ev-teaser-count { color: var(--ev-ink-muted); line-height: 1.6; margin: 0.35rem 0 1rem; }
+.ev-teaser-examples { list-style: none; margin: 0 0 1rem; padding: 0; }
+.ev-teaser-example {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem;
+  padding: 0.8rem 0; border-top: 1px solid var(--ev-border-light);
+}
+.ev-teaser-example-name { font-weight: 600; color: var(--ev-ink); font-size: 0.9375rem; }
+.ev-teaser-example-meta { color: var(--ev-gold-600); font-weight: 600; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.ev-teaser-note { font-size: 0.8125rem; color: var(--ev-ink-faint); line-height: 1.6; margin: 1rem 0; }
+.ev-teaser-cta { min-height: 48px; max-width: 100%; white-space: normal; text-align: center; }
+
 /* Landing identity: founder note + founding cohort */
 .ev-founder-wrap { background: var(--ev-bg-light); border-top: 1px solid var(--ev-border-light); }
 .ev-founder-title { font-size: clamp(1.5rem, 3.2vw, 2.1rem); margin: 0.4rem 0 1.25rem; }
