@@ -157,70 +157,15 @@ export default function Auth() {
   };
 
   return (
-    <>
-      <style>{`
-        .auth-shell { display: flex; flex-direction: column; }
-        .auth-bg {
-          flex: 1;
-          display: flex; align-items: center; justify-content: center;
-          padding: 2rem; position: relative; overflow: hidden;
-        }
-        .auth-bg::before {
-          content: ''; position: absolute; top: -100px; left: 50%; transform: translateX(-50%);
-          width: 640px; height: 380px;
-          background: radial-gradient(ellipse, rgba(232,184,75,0.06) 0%, transparent 65%);
-          pointer-events: none;
-        }
-        .auth-card {
-          padding: 2.5rem 2.25rem 2.25rem;
-          width: 100%; max-width: 420px;
-          position: relative; z-index: 1;
-          box-shadow: var(--ev-shadow-dark-md);
-        }
-        .auth-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
-        .auth-prog { display: flex; align-items: center; justify-content: center; margin-bottom: 2rem; }
-        .auth-prog-node { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
-        .auth-step-icon {
-          width: 40px; height: 40px; border-radius: 50%;
-          display: flex; align-items: center; justify-content: center;
-          background: var(--ev-surface-2); border: 2px solid var(--ev-border);
-          color: var(--ev-text-faint);
-        }
-        .auth-step-icon.active { background: var(--ev-gold-soft); border-color: var(--ev-gold-border); color: var(--ev-gold); }
-        .auth-prog-label { font-size: 0.62rem; font-weight: 600; color: var(--ev-text-faint); }
-        .auth-prog-label.active { color: var(--ev-gold); }
-        .auth-prog-line { width: 48px; height: 2px; background: var(--ev-border); margin-bottom: 1.5rem; }
-        .auth-h { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; margin-bottom: 0.3rem; }
-        .auth-sub { font-size: 0.82rem; color: var(--ev-text-faint); margin-bottom: 1.5rem; }
-        .auth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
-        .auth-switch { text-align: center; font-size: 0.75rem; color: var(--ev-text-faint); margin-top: 1.25rem; }
-        .auth-switch button { color: var(--ev-gold); cursor: pointer; font-weight: 600; background: none; border: none; font-family: var(--ev-font-body); font-size: 0.75rem; }
-        .auth-switch button:hover { text-decoration: underline; }
-        .auth-forgot-row { display: flex; justify-content: flex-end; margin-top: 0.55rem; }
-        .auth-link-btn { color: var(--ev-gold); cursor: pointer; font-weight: 600; background: none; border: none; padding: 0; font-family: var(--ev-font-body); font-size: 0.75rem; }
-        .auth-link-btn:hover { text-decoration: underline; }
-        .auth-legal { text-align: center; font-size: 0.72rem; line-height: 1.5; color: rgba(255,255,255,0.72); margin-top: 0.75rem; }
-        .auth-legal a { color: rgba(255,255,255,0.9); text-decoration: underline; text-underline-offset: 2px; }
-        .auth-legal a:hover { color: var(--ev-gold); }
-        .auth-note {
-          display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.82rem; line-height: 1.55;
-          border-radius: 10px; padding: 0.75rem 0.85rem; margin-top: 0.9rem;
-        }
-        .auth-note svg { flex-shrink: 0; margin-top: 2px; }
-        .auth-note-ok { color: rgba(255,255,255,0.88); background: var(--ev-gold-soft); border: 1px solid var(--ev-gold-border); }
-        .auth-note-ok svg { color: var(--ev-gold); }
-        .auth-note-err { color: #F3B4A6; background: var(--ev-danger-soft); border: 1px solid rgba(229,100,75,0.3); }
-      `}</style>
-
-      <div className="ev-reset ev-shell-dark auth-shell">
+    <div className="ev-reset ev-shell-dark auth-shell">
       <div className="auth-bg">
         <div className="ev-card-dark auth-card">
           <div className="auth-top">
-            <a className="ev-logo" href="/" style={{ color: '#fff' }}>
+            <a className="ev-logo ev-logo-white" href="/">
               <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-              <span><em className="ev-logo-em">Elev</em>aid</span>
+              <span>Elevaid</span>
             </a>
-            <button className="ev-btn ev-btn-ghost-dark" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} onClick={switchMode}>
+            <button className="ev-btn ev-btn-ghost-dark auth-mode-btn" onClick={switchMode}>
               {mode === 'signup' ? 'Log in' : 'Sign up'}
             </button>
           </div>
@@ -233,7 +178,7 @@ export default function Auth() {
               <div className="auth-sub">Enter your account email and we'll send you a link to choose a new password.</div>
               <form onSubmit={e => { e.preventDefault(); void handleForgot(); }} noValidate>
                 <div className="ev-field">
-                  <label className="sr-only" htmlFor="forgot-email">Email address</label>
+                  <label className="ev-label" htmlFor="forgot-email">Email address</label>
                   <input
                     id="forgot-email" className="ev-input" type="email" placeholder="Email address"
                     value={forgot.email} onChange={e => setForgot(f => ({ ...f, email: e.target.value, error: null }))}
@@ -252,7 +197,7 @@ export default function Auth() {
                     <span>{forgot.error}</span>
                   </div>
                 )}
-                <button type="submit" className="ev-btn ev-btn-primary ev-btn-block" disabled={forgot.loading} style={{ marginTop: '1.1rem', padding: '0.9rem' }}>
+                <button type="submit" className="ev-btn ev-btn-primary ev-btn-block auth-submit" disabled={forgot.loading} >
                   {forgot.loading ? 'Sending…' : forgot.sent ? 'Send again' : <>Send reset link <ArrowRight size={15} /></>}
                 </button>
               </form>
@@ -264,36 +209,39 @@ export default function Auth() {
           ) : (
           <>
           <div className="auth-h">{mode === 'signup' ? "Let's get started." : 'Welcome back.'}</div>
-          <div className="auth-sub">{mode === 'signup' ? 'Create your account to unlock your matches.' : 'Sign in to see your scholarship matches.'}</div>
+          <div className="auth-sub">{mode === 'signup' ? 'Create your account to unlock your matches. Free always for AUC students — matches in ~2 minutes.' : 'Sign in to see your scholarship matches.'}</div>
 
           <form onSubmit={e => { e.preventDefault(); handleSubmit(); }}>
             {mode === 'signup' && (
-              <div className="auth-row" style={{ marginBottom: '0.65rem' }}>
+              <div className="auth-row">
                 <div className="ev-field">
-                  <label className="sr-only" htmlFor="firstName">First name</label>
+                  <label className="ev-label" htmlFor="firstName">First name</label>
                   <input id="firstName" className="ev-input" type="text" placeholder="First name" value={form.firstName} onChange={set('firstName')} autoComplete="given-name" />
                 </div>
                 <div className="ev-field">
-                  <label className="sr-only" htmlFor="lastName">Last name</label>
+                  <label className="ev-label" htmlFor="lastName">Last name</label>
                   <input id="lastName" className="ev-input" type="text" placeholder="Last name" value={form.lastName} onChange={set('lastName')} autoComplete="family-name" />
                 </div>
               </div>
             )}
-            <div className="ev-field" style={{ marginBottom: '0.65rem' }}>
-              <label className="sr-only" htmlFor="email">Email address</label>
+            <div className="ev-field auth-field-gap">
+              <label className="ev-label" htmlFor="email">Email address</label>
               <input id="email" className="ev-input" type="email" placeholder="Email address" value={form.email} onChange={set('email')} autoComplete="email" />
             </div>
             <div className="ev-field">
-              <label className="sr-only" htmlFor="password">Password</label>
-              <input id="password" className="ev-input" type="password" placeholder="Password" value={form.password} onChange={set('password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
+              <label className="ev-label" htmlFor="password">Password</label>
+              <input id="password" className="ev-input" type="password" placeholder="Password" value={form.password} onChange={set('password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} aria-describedby={mode === 'signup' ? 'password-hint' : undefined} />
             </div>
+            {mode === 'signup' && (
+              <div className="auth-hint" id="password-hint">At least 8 characters.</div>
+            )}
             {mode === 'signin' && (
               <div className="auth-forgot-row">
                 <button type="button" className="auth-link-btn" onClick={openForgot}>Forgot password?</button>
               </div>
             )}
 
-            <button type="submit" className="ev-btn ev-btn-primary ev-btn-block" disabled={loading} style={{ marginTop: '1.1rem', padding: '0.9rem' }}>
+            <button type="submit" className="ev-btn ev-btn-primary ev-btn-block auth-submit" disabled={loading} >
               {loading ? 'Loading…' : mode === 'signup' ? <>Continue <ArrowRight size={15} /></> : <>Sign In <ArrowRight size={15} /></>}
             </button>
             {mode === 'signup' && (
@@ -314,7 +262,6 @@ export default function Auth() {
         </div>
       </div>
       <LegalFooter />
-      </div>
-    </>
+    </div>
   );
 }
