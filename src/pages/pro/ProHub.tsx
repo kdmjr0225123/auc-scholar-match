@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { checkEligibility } from '@/lib/eligibility';
 import { countWords } from '@/lib/proCoaching';
 import { ProLayout } from '@/components/pro/ProLayout';
+import { previewSuffix } from '@/lib/preview';
 import type { Essay, Scholarship, StudentProfile, StudentStory } from '@/types/database';
 
 interface ScholarshipOption extends Scholarship {
@@ -27,6 +28,7 @@ function ProHubContent() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const pv = previewSuffix(params.toString());
   const [loading, setLoading] = useState(true);
   const [options, setOptions] = useState<ScholarshipOption[]>([]);
   const [essays, setEssays] = useState<(Essay & { scholarship_name: string | null })[]>([]);
@@ -116,7 +118,7 @@ function ProHubContent() {
       toast({ variant: 'destructive', title: 'Couldn’t create essay', description: error.message });
       return;
     }
-    navigate(`/pro/essays/${data.id}`);
+    navigate(`/pro/essays/${data.id}${pv}`);
   };
 
   const addStory = async () => {
@@ -180,7 +182,7 @@ function ProHubContent() {
                 </div>
               </div>
               <div className="pro-actions" style={{ flexShrink: 0 }}>
-                <Link to={`/pro/resume/${s.id}`}>
+                <Link to={`/pro/resume/${s.id}${pv}`}>
                   <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Resume</button>
                 </Link>
                 <button className="ev-btn ev-btn-dark" onClick={() => startEssay(s.id)}><PenLine size={14} /> Essay</button>
@@ -230,7 +232,7 @@ function ProHubContent() {
       ) : (
         <div className="pro-list">
           {essays.map(e => (
-            <Link key={e.id} to={`/pro/essays/${e.id}`} className="pro-row">
+            <Link key={e.id} to={`/pro/essays/${e.id}${pv}`} className="pro-row">
               <div>
                 <div style={{ fontWeight: 600 }}>{e.title}</div>
                 <div className="pro-row-meta">{e.scholarship_name ?? 'Not linked'} · updated {new Date(e.updated_at).toLocaleDateString()}</div>

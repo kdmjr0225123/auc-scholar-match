@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import '@/styles/elevaid.css';
 import { ArrowLeft, Check, Star, User, Upload, FileText, X, Loader2 } from 'lucide-react';
 import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME, getSchoolTheme } from '@/lib/schoolTheme';
 import { track } from '@/lib/analytics';
+import { previewSuffix } from '@/lib/preview';
 
 const RESUME_MAX_BYTES = 8 * 1024 * 1024; // 8MB
 const RESUME_ACCEPT_EXT = ['pdf', 'doc', 'docx'];
@@ -23,6 +24,7 @@ const YEARS = [
 
 export default function Profile() {
   const { user } = useAuth();
+  const pv = previewSuffix(useLocation().search);
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -404,11 +406,11 @@ export default function Profile() {
         </div>
 
         <nav className="pr-tabbar" aria-label="Primary">
-          <Link className="pr-tab" to="/dashboard">
+          <Link className="pr-tab" to={`/dashboard${pv}`}>
             <Star size={19} strokeWidth={2.25} />
             Matches
           </Link>
-          <Link className="pr-tab active" to="/profile" style={{ color: theme ? theme.light : '#fff' }}>
+          <Link className="pr-tab active" to={`/profile${pv}`} style={{ color: theme ? theme.light : '#fff' }}>
             <User size={19} strokeWidth={2.25} />
             Profile
           </Link>

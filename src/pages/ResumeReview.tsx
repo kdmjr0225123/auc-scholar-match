@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
 import { ArrowLeft, Sparkles, RefreshCw, Loader2, FileText, AlertCircle, UploadCloud, ShieldCheck, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react';
 import { StudentProfile, ResumeReview as ResumeReviewRow, ReviewFixPriority, ResumeEdit } from '@/types/database';
+import { previewSuffix } from '@/lib/preview';
 
 const CATEGORY_LABELS: Record<string, string> = {
   ats_readability: 'ATS Readability',
@@ -152,6 +153,7 @@ function EditMark({ segment }: { segment: Extract<Segment, { kind: 'edit' }> }) 
 export default function ResumeReview() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const pv = previewSuffix(useLocation().search);
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -427,7 +429,7 @@ export default function ResumeReview() {
 
       <div className="ev-reset ev-shell-light">
         <nav className="ev-nav ev-nav-light rr-nav">
-          <button className="rr-back" onClick={() => navigate('/dashboard')}>
+          <button className="rr-back" onClick={() => navigate(`/dashboard${pv}`)}>
             <ArrowLeft size={15} /> Back to Dashboard
           </button>
         </nav>
@@ -440,7 +442,7 @@ export default function ResumeReview() {
               <p className="rr-sub" style={{ marginBottom: '1.5rem' }}>
                 Add a resume on your Profile page, then come back here to get feedback on it.
               </p>
-              <Link to="/profile"><button className="ev-btn ev-btn-dark">Go to Profile</button></Link>
+              <Link to={`/profile${pv}`}><button className="ev-btn ev-btn-dark">Go to Profile</button></Link>
             </div>
           ) : (
             <>
