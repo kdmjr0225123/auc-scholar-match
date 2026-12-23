@@ -456,6 +456,7 @@ export default function Admin() {
   const now = new Date();
   const twoWeeks = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
   const closingSoon = scholarships.filter((row) => row.is_active && row.deadline && new Date(row.deadline) >= now && new Date(row.deadline) <= twoWeeks);
+  const noDeadlineActive = activeScholarships.filter((row) => !row.deadline).length;
   const stageCounts = stagingRows.reduce((counts, row) => {
     const status = stringValue(row.status, 'needs_review');
     counts[status] = (counts[status] ?? 0) + 1;
@@ -737,7 +738,7 @@ export default function Admin() {
             <div className="console-grid console-kpis">
               <article className="console-panel console-kpi"><div className="console-kpi-label">Total users <Users size={15} /></div><div className="console-kpi-value">{accountMetrics?.totalUsers ?? '—'}</div><div className="console-kpi-note">7 days: {accountMetrics?.signupsLast7Days ?? '—'} · 30 days: {accountMetrics?.signupsLast30Days ?? '—'} signups</div></article>
               <article className="console-panel console-kpi"><div className="console-kpi-label">Completed profiles <CheckCircle2 size={15} /></div><div className="console-kpi-value">{profileComplete} <small style={{ color: '#778493', fontSize: 13 }}>of {profileRows.length} · {percentComplete}%</small></div><div className="console-kpi-note">{profileRows.length} profiles on record</div></article>
-              <article className="console-panel console-kpi"><div className="console-kpi-label">Active scholarships <GraduationCap size={15} /></div><div className="console-kpi-value">{activeScholarships.length}</div><div className="console-kpi-note">{money(availableDollars)} total listed value</div></article>
+              <article className="console-panel console-kpi"><div className="console-kpi-label">Active scholarships <GraduationCap size={15} /></div><div className="console-kpi-value">{activeScholarships.length}</div><div className="console-kpi-note">{money(availableDollars)} total listed value · {noDeadlineActive} with no deadline on record</div></article>
               <article className="console-panel console-kpi"><div className="console-kpi-label">Applied award value <CircleDollarSign size={15} /></div><div className="console-kpi-value">{money(matchedDollars)}</div><div className="console-kpi-note">Award value on applied/completed items</div></article>
               <article className="console-panel console-kpi"><div className="console-kpi-label">Needs review <FileCheck2 size={15} /></div><div className="console-kpi-value">{stageCounts.needs_review ?? 0}</div><div className="console-kpi-note">{stageCounts.ready ?? 0} ready · {stageCounts.rejected ?? 0} rejected</div></article>
               <article className="console-panel console-kpi"><div className="console-kpi-label">Closing in 14 days <Clock3 size={15} /></div><div className="console-kpi-value">{closingSoon.length}</div><div className="console-kpi-note">Active scholarships with approaching deadlines</div></article>
@@ -819,3 +820,4 @@ export default function Admin() {
     </div>
   </>;
 }
+
