@@ -20,10 +20,6 @@ import {
 } from '@/lib/headlineStats';
 import {
   GraduationCap,
-  ClipboardList,
-  Zap,
-  CheckCircle2,
-  RefreshCw,
   ArrowRight,
 } from 'lucide-react';
 
@@ -32,10 +28,10 @@ import {
 const SCHOOLS = Object.values(SCHOOL_THEME);
 
 const STEPS = [
-  { n: '01', Icon: ClipboardList, title: 'Build your profile', body: 'School, GPA, major, graduation year. Under 2 minutes — no essay, no guesswork.' },
-  { n: '02', Icon: Zap, title: 'See your matches', body: 'Every active scholarship checked against your school, GPA, and major. Each match shows which requirements you meet, when it is due, and when the link was last checked.' },
-  { n: '03', Icon: CheckCircle2, title: 'Apply with the full picture', body: 'No dead links and no guessing about eligibility. Expired listings come down automatically, so what you see is what is open.' },
-  { n: '04', Icon: RefreshCw, title: 'Get help winning it', body: 'Elevaid Pro strengthens your resume for each application and critiques your essays. It coaches — it never writes for you. Your words stay yours.' },
+  { n: '01', title: 'Build your profile', body: 'School, GPA, major, and graduation year. About two minutes.' },
+  { n: '02', title: 'See your matches', body: 'Every active scholarship checked against your school, GPA, and major. Each match shows which requirements you meet, when it is due, and when the link was last checked.' },
+  { n: '03', title: 'Apply from the sponsor link', body: 'Apply links go directly to the sponsor. Expired listings come down, so everything you see is open.' },
+  { n: '04', title: 'Strengthen each application with Pro', body: "Pro checks your resume against each scholarship's criteria and critiques your essay draft. It coaches; it never writes for you." },
 ];
 
 interface PreviewScholarship {
@@ -129,8 +125,8 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <span>Elevaid</span>
           </a>
           <div className="ev-nav-actions">
-            <button className="ev-btn ev-btn-ghost-light" onClick={goSignIn}>Sign In</button>
-            <button className="ev-btn ev-btn-dark" onClick={go}>Get Started <ArrowRight size={14} /></button>
+            <button className="ev-btn ev-btn-ghost-light" onClick={goSignIn}>Sign in</button>
+            <button className="ev-btn ev-btn-dark" onClick={go}>Create free account <ArrowRight size={14} /></button>
           </div>
         </nav>
 
@@ -139,14 +135,14 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <div>
               <div className="ev-kicker">{schoolPage?.kicker ?? 'Built for the Atlanta University Center'}</div>
               <h1>
-                The scholarships<br />that fit you<br /><em>were always there.</em>
+                See which scholarships<br />you qualify for.
               </h1>
               <p className="ev-hero-sub">
-                {schoolPage?.heroSub ?? 'Elevaid matches Morehouse, Spelman, Clark Atlanta, and Morris Brown students to scholarships they actually qualify for — and shows exactly why, requirement by requirement. Two minutes. Free, always.'}
+                {schoolPage?.heroSub ?? 'Elevaid checks verified scholarships against your school, GPA, and major, and shows which requirements you meet. It takes about two minutes, and it is free for AUC students.'}
               </p>
               <div className="ev-hero-cta-row">
                 <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
-                  Find My Scholarships <ArrowRight size={15} />
+                  Create free account to see my matches <ArrowRight size={15} />
                 </button>
                 <button className="ev-hero-signin" onClick={goSignIn}>Already have an account? Sign in</button>
               </div>
@@ -161,7 +157,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 <div className="ev-spines-sub">Pick your school to see the scholarships matched to it.</div>
               </div>
               <div className="ev-spines">
-              {SCHOOLS.map((s, i) => {
+              {SCHOOLS.map((s) => {
                 const page = SCHOOL_PAGES.find(p => p.school === s.school);
                 const active = schoolPage?.school === s.school;
                 return (
@@ -173,7 +169,6 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     aria-label={page ? `Elevaid for ${page.label} students` : undefined}
                     style={{ '--ev-spine-accent': s.light } as CSSProperties}
                   >
-                    <span className="ev-spine-index">{String(i + 1).padStart(2, '0')}</span>
                     <span className="ev-spine-mark">{s.initials}</span>
                     <span className="ev-spine-rule" />
                     <span className="ev-spine-label">{s.label}</span>
@@ -190,7 +185,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         {shouldShowExamples(preview.length) && (
           <div className="ev-preview-wrap">
-            <div className="ev-preview-label">How a match looks — real scholarships currently live</div>
+            <div className="ev-preview-label">Live scholarships on Elevaid now</div>
             <div className="ev-preview-grid">
               {preview.map(s => (
                 <div className="ev-card-dark ev-preview-card" key={s.name}>
@@ -200,7 +195,6 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     <span className="ev-badge ev-badge-success">Live</span>
                   </div>
                   <div className="ev-preview-reason">
-                    <CheckCircle2 size={12} />
                     {s.min_gpa ? `GPA ≥ ${Number(s.min_gpa).toFixed(1)} required` : 'Open to all AUC schools and majors'}
                   </div>
                   {(s.deadline || s.link_checked_at || s.service_obligation) && (
@@ -225,7 +219,6 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                   : <span className="ev-skeleton ev-stat-skeleton ev-stat-skeleton-hero" aria-hidden="true" />)}
               </div>
               <div className="ev-stat-hero-l">{statHeroLabel(stats)}</div>
-              <div className="ev-stat-note">Even a $500 award is worth applying for — borrowed instead, that $500 costs far more than $500 by the time the loan is repaid.</div>
             </div>
             <div className="ev-stat-list">
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">{activeListingsValue(stats) ?? (statsTimedOut ? 'Live' : <span className="ev-skeleton ev-stat-skeleton ev-stat-skeleton-list" aria-hidden="true" />)}</span><span className="ev-stat-list-l">{activeListingsLabel(stats)}</span></div>
@@ -238,16 +231,15 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         <div className="ev-how-wrap">
           <div className="ev-section ev-container">
             <div className="ev-how-head">
-              <div className="ev-eyebrow">How it works</div>
-              <div className="ev-heading ev-how-title">Not a search engine.<br />A matching system.</div>
-              <p className="ev-sub ev-how-sub">Scholarship money is out there for AUC students every year. Most of it is missed not for lack of merit, but because nobody put the right listing in front of the right student in time. That is the whole job here.</p>
+              <div className="ev-heading ev-how-title">Matched to your school, GPA, and major.</div>
+              <p className="ev-sub ev-how-sub">Most scholarship money is missed because the right listing never reaches the right student before the deadline. Elevaid checks every live listing against your profile so that does not happen.</p>
             </div>
             <div className="ev-steps">
               {STEPS.map(s => (
                 <div className="ev-step" key={s.n}>
                   <div className="ev-step-n">{s.n}</div>
                   <div className="ev-step-body">
-                    <div className="ev-step-t"><s.Icon size={16} strokeWidth={2.25} color="var(--ev-gold-600)" />{s.title}</div>
+                    <div className="ev-step-t">{s.title}</div>
                     <div className="ev-step-b">{s.body}</div>
                   </div>
                 </div>
@@ -260,12 +252,11 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <div className="ev-split-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-eyebrow">Elevaid and Elevaid Pro</div>
             <div className="ev-heading ev-split-title">Free finds the money.<br />Pro helps you win it.</div>
             <div className="ev-split-grid">
               <div className="ev-split-card ev-split-free">
                 <div className="ev-split-label">Elevaid — free, always</div>
-                <p>Verified scholarships you actually qualify for, what each one requires, when it's due, and when we last checked the link. Your matches, deadlines, reminders, and application tracking — free for AUC students, always. No ads, no selling your data, no sweepstakes.</p>
+                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, reminders, and application tracking are free for AUC students. Your data is not sold.</p>
                 <ul>
                   <li>Matches checked requirement by requirement</li>
                   <li>Due dates and deadline reminders</li>
@@ -275,7 +266,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               </div>
               <div className="ev-split-card ev-split-pro">
                 <div className="ev-split-label">Elevaid Pro — the coaching layer <ProTag /></div>
-                <p>Your resume checked against each scholarship's criteria, your essay critiqued line by line, your stories remembered. Pro coaches; it never writes for you. Your words stay yours.</p>
+                <p>Pro checks your resume against each scholarship's criteria and critiques your essay line by line. It coaches; it never writes for you, and your words stay yours.</p>
                 <ul>
                   <li>Resume strengthening for each application</li>
                   <li>Essay critique in your own words</li>
@@ -284,17 +275,16 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 </ul>
               </div>
             </div>
-            <p className="ev-split-note">During our founding pilot, Pro is free for the founding cohort. We're working with AUC offices to sponsor it for every student — students don't pay for the coach, and Elevaid itself stays free either way.</p>
+            <p className="ev-split-note">During the founding pilot, Pro is free for the founding cohort. We are working with AUC offices to sponsor it for every student. Elevaid itself stays free either way.</p>
           </div>
         </div>
 
         <div className="ev-diff-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-eyebrow">How Elevaid is different</div>
-            <div className="ev-heading ev-diff-title">A short, verified list beats<br />a million stale listings.</div>
+            <div className="ev-heading ev-diff-title">Every listing is checked.<br />Expired ones come down.</div>
             <p className="ev-sub ev-diff-sub">
-              The big scholarship aggregators compete on database size. Elevaid competes on whether you
-              can actually win what you see — built for four schools, checked link by link.
+              The big aggregators list millions of scholarships, many expired or never open to you.
+              Elevaid lists fewer, checks each link, and matches only AUC students.
             </p>
             <div className="ev-diff-table" role="table" aria-label="Elevaid compared with big scholarship aggregators">
               <div className="ev-diff-row ev-diff-head" role="row">
@@ -305,10 +295,10 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               {[
                 ['Listings', 'Verified live, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
                 ['Where Apply goes', 'Directly to the scholarship sponsor', 'Through layers of aggregator and lead-gen pages'],
-                ['Your data', 'Never sold. Matching only, for the four AUC schools', 'Shared with colleges and marketers as the business model'],
+                ['Your data', 'Never sold. Used for matching only', 'Shared with colleges and marketers as the business model'],
                 ['Matching', 'AUC-only: your school, GPA, and major checked requirement by requirement', 'Generic filters for every student everywhere'],
                 ['Application help', 'Pro coaches your resume and essays — it never writes for you', 'Sweepstakes entries and generic tips'],
-                ['Price for students', 'Free, always. Pro is built to be sponsored by schools, not sold to students', 'Free to browse, paid for with your information'],
+                ['Price for students', 'Free, always. Pro is sponsored by schools, not sold to students', 'Free to browse, paid for with your information'],
               ].map(([label, us, them]) => (
                 <div className="ev-diff-row" role="row" key={label}>
                   <span className="ev-diff-label" role="rowheader">{label}</span>
@@ -322,19 +312,16 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <div className="ev-founder-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-eyebrow">Built in the AUC</div>
-            <div className="ev-heading ev-founder-title">Built by a Morehouse senior,<br />for the schools across the street.</div>
+            <div className="ev-heading ev-founder-title">Built by a Morehouse senior<br />for AUC students.</div>
             <div className="ev-founder-body">
               <p>
-                Elevaid started with a simple frustration: students at Morehouse, Spelman, Clark Atlanta,
-                and Morris Brown qualify for money they never hear about, while generic scholarship sites
-                bury them in listings they were never eligible for. So this was built for the Atlanta
-                University Center first — not adapted for it later.
+                Students at Morehouse, Spelman, Clark Atlanta, and Morris Brown qualify for
+                scholarships they never hear about, while generic sites show them listings they were
+                never eligible for. Elevaid was built for the Atlanta University Center first.
               </p>
               <p>
-                Two commitments come with that. Elevaid is free for students, always — finding the money
-                should not cost money. And when Pro helps with a resume or an essay, it coaches and
-                critiques; it never writes for you. The application that gets submitted is still yours.
+                Elevaid is free for students, always. Finding scholarships should not cost money,
+                and Pro coaches your application without writing it for you.
               </p>
             </div>
           </div>
@@ -343,34 +330,32 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         <div className="ev-founding-wrap">
           <div className="ev-founding-inner">
             <div>
-              <div className="ev-eyebrow ev-eyebrow-dark">Founding Circle</div>
               <div className="ev-founding-title">The founding cohort is forming.</div>
               <p className="ev-founding-body">
-                Twenty-five AUC students get Pro free for the pilot term, a numbered
-                founding badge, and a direct line to shape what we build. Seats are
-                invite-based while the pilot runs. Create your account to see your
-                matches today — founding invites go out from there.
+                Twenty-five AUC students get Pro free for the pilot term and a numbered
+                founding badge. Invites are invite-based while the pilot runs, and they go
+                out to account holders first — create your account to see your matches today.
                 {schoolPage ? ` ${schoolPage.foundingLine}` : ''}
               </p>
             </div>
             <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
-              Create My Account <ArrowRight size={15} />
+              Create my free account <ArrowRight size={15} />
             </button>
           </div>
         </div>
 
         <div className="ev-cta-bottom">
-          <h2>Your money is<br /><em>already out there.</em></h2>
-          <p>Scholarship money goes unclaimed every year because the right students never saw it. See what is already matched to you.</p>
+          <h2>See your matches before<br />their deadlines pass.</h2>
+          <p>Create a free account, build your profile in about two minutes, and see every verified scholarship you qualify for.</p>
           <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
-            Find My Scholarships — It's Free <ArrowRight size={15} />
+            Create free account to see my matches <ArrowRight size={15} />
           </button>
           <div className="ev-cta-note">Exclusively for Morehouse, Spelman, Clark Atlanta & Morris Brown students.</div>
         </div>
 
         <div className="ev-foot">
           <div className="ev-logo ev-logo-ink">
-            <span className="ev-logo-mark"><GraduationCap size={14} strokeWidth={2.25} /></span>
+            <span className="ev-logo-mark"><GraduationCap size={16} strokeWidth={2.25} /></span>
             <span>Elevaid</span>
           </div>
           <div className="ev-foot-links">
