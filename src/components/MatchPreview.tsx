@@ -59,13 +59,12 @@ export default function MatchPreview({ onCreateAccount, initialSchool }: {
   return (
     <section className="ev-teaser-wrap" aria-labelledby="ev-teaser-title">
       <div className="ev-teaser">
-        <div className="ev-eyebrow">No account needed</div>
         <h2 id="ev-teaser-title" className="ev-heading ev-teaser-title">
           See what you could match, before you sign up.
         </h2>
         <p className="ev-sub ev-teaser-sub">
-          Pick your school, major, and GPA range. We check every live scholarship
-          against them and show your estimated matches — nothing you enter is saved.
+          No account needed. Pick your school, major, and GPA range and we will
+          estimate your matches from live scholarships. Nothing you enter is saved.
         </p>
 
         <fieldset className="ev-teaser-field">
