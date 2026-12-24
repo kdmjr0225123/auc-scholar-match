@@ -95,3 +95,15 @@ test("strip selection caps at 3, soonest first, empty stays empty", () => {
   assert.deepEqual(selectQuickWins([]), []);
   assert.deepEqual(selectQuickWins([{ apply_type: null }]), []);
 });
+
+test("non-canonical apply_type values are standard, never quick", () => {
+  for (const v of ["", " ", "Direct_Form", " direct_form ", "direct", "form"]) {
+    assert.equal(effortTier({ apply_type: v }), "standard", v);
+    assert.equal(isQuickWin({ apply_type: v }), false, v);
+  }
+});
+test("all-unknown catalog yields no strip", () => {
+  assert.deepEqual(selectQuickWins([
+    { apply_type: null }, { apply_type: "account_required" }, {},
+  ]), []);
+});

@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate } from '@/lib/dates';
+import { summarizeApplyTypes } from '@/lib/applyTypeCoverage';
 import InvitesPanel from '@/components/admin/InvitesPanel';
 import PilotPanel from '@/components/admin/PilotPanel';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,8 @@ type ScholarshipRow = {
   link_status?: string | null;
   link_checked_at?: string | null;
   quarantine_reason?: string | null;
+  apply_type?: string | null;
+  apply_notes?: string | null;
 };
 
 type StageRow = Record<string, unknown> & {
@@ -462,6 +465,7 @@ export default function Admin() {
   const profileComplete = useMemo(() => profileRows.filter((row) => Boolean(row.first_name && row.last_name && row.school && row.major && row.graduation_year && row.gpa !== null)).length, [profileRows]);
   const percentComplete = profileRows.length ? Math.round(profileComplete / profileRows.length * 100) : 0;
   const activeScholarships = scholarships.filter((row) => row.is_active === true);
+  const applyCoverage = summarizeApplyTypes(activeScholarships);
   const availableDollars = activeScholarships.reduce((sum, row) => sum + numberValue(row.award_amount), 0);
   const matchedDollars = applications.filter((row) => row.status === 'applied' || row.status === 'completed').reduce((sum, row) => sum + numberValue(row.scholarship?.award_amount), 0);
   const now = new Date();
@@ -493,6 +497,9 @@ export default function Admin() {
     ...closingSoon.filter((row) => stringValue(row.pipeline_status) === 'pending').map((row) => `${row.name} closes ${dateLabel(row.deadline)} and is pending review`),
     ...scholarships.filter((row) => row.pipeline_status === 'quarantined' || row.link_status === 'broken').map((row) => `${row.name}: ${row.quarantine_reason || row.link_status || 'quarantined'}`),
     ...pipelineLogs.filter((row) => row.status === 'failed' || row.status === 'error').slice(0, 5).map((row) => `Pipeline run failed at ${shortDate(row.ran_at)}`),
+    ...(applyCoverage.total > 0 && applyCoverage.classifiedPct < 80
+      ? [`apply_type coverage is ${applyCoverage.classifiedPct}% of active scholarships — quick wins can only draw from ${applyCoverage.quickCeiling} rows`]
+      : []),
   ];
 
   const runPipeline = async () => {
@@ -793,6 +800,45 @@ export default function Admin() {
 
           {activeView === 'scholarships' && <>
             <div className="console-eyebrow">Inventory</div><h2 className="console-title">Live scholarships</h2><p className="console-subtitle">Track availability, link checks, and quarantine status.</p>
+            <section className="console-panel" style={{ marginTop: 18 }}>
+              <div className="console-panel-head">
+                <h2>apply_type coverage</h2>
+                <span className={`console-status ${applyCoverage.classifiedPct >= 80 ? 'good' : 'warn'}`}>
+                  {applyCoverage.classifiedPct}% classified
+                </span>
+              </div>
+              <div className="console-panel-body">
+                <p className="console-muted" style={{ margin: 0, fontSize: 12 }}>
+                  {applyCoverage.directForm} direct form · {applyCoverage.accountRequired} account
+                  required · {applyCoverage.unknown} unknown
+                  {Object.entries(applyCoverage.other).map(([v, n]) => ` · ${n} "${v}"`).join('')}
+                  {' '}of {applyCoverage.total} active. Quick-wins ceiling{' '}
+                  {applyCoverage.quickCeiling}
+                  {applyCoverage.essayDemoted > 0 &&
+                    ` (${applyCoverage.essayDemoted} direct-form demoted by essay mention)`}.
+                  Unknown rows are never shown as quick wins; the strip hides when none qualify.
+                </p>
+                {applyCoverage.unknownQueue.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    {applyCoverage.unknownQueue.slice(0, 20).map((row) => (
+                      <div className="console-list-row" key={row.id}>
+                        <span>{row.name} <span className="console-muted">
+                          {row.provider ?? ''} · due {dateLabel(row.deadline)}
+                          {row.apply_type ? ` · apply_type "${row.apply_type}"` : ''}
+                        </span></span>
+                        {row.application_url &&
+                          <a className="console-button" href={row.application_url}
+                             target="_blank" rel="noreferrer">Open</a>}
+                      </div>
+                    ))}
+                    {applyCoverage.unknownQueue.length > 20 &&
+                      <div className="console-muted" style={{ fontSize: 12 }}>
+                        +{applyCoverage.unknownQueue.length - 20} more unknown
+                      </div>}
+                  </div>
+                )}
+              </div>
+            </section>
             <section className="console-panel" style={{ marginTop: 18 }}><div className="console-table-wrap"><table className="console-table"><thead><tr><th>Scholarship</th><th>Amount</th><th>Deadline</th><th>Link status</th><th>Last checked</th><th>Active</th><th>Actions</th></tr></thead><tbody>
               {scholarships.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><div className="console-muted">{row.provider}</div>{row.quarantine_reason && <div className="console-status bad" style={{ marginTop: 5 }}>{row.quarantine_reason}</div>}</td>
                 <td>{scholarshipDraft?.id === row.id ? <input className="console-field" type="number" value={scholarshipDraft.award_amount ?? 0} onChange={(event) => setScholarshipDraft({ ...scholarshipDraft, award_amount: Number(event.target.value) })} /> : money(numberValue(row.award_amount))}</td>
