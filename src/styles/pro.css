@@ -1,8 +1,58 @@
 /*
   Elevaid Pro pages (hub, resume strengthening, essay critique).
-  Builds on elevaid.css tokens. Light surfaces, navy ink, gold accents.
+  Builds on elevaid.css tokens. Navy room (see .pro-room token remap below);
+  the essay manuscript stays paper-light on purpose.
   No gradients, glows or emoji (brand rules).
 */
+
+/* The navy room: Pro is a different room in the same house. Free Elevaid
+   is light surfaces with gold = money; Pro inverts to deep navy with
+   gold = progress. Implemented as a token remap so every rule below
+   keeps working unchanged. Flat only — no gradients/glow (brand rules).
+   scoreColor() returns --ev-success/--ev-gold-600/--ev-danger tokens, so
+   score rings/bars remap to the AA-on-navy values below for free. */
+.pro-room {
+  --ev-ink: var(--ev-text);
+  --ev-ink-muted: var(--ev-text-muted);
+  --ev-ink-faint: var(--ev-text-faint);
+  --ev-bg-light: var(--ev-navy-deep);
+  --ev-surface-light: var(--ev-surface);
+  --ev-border-light: var(--ev-border);
+  --ev-gold-600: var(--ev-gold); /* gold text clears AA on navy */
+  --ev-success: #4CC38A;          /* lightened for AA on navy */
+  --ev-danger: #F08A6B;           /* lightened for AA on navy */
+  min-height: 100dvh;
+  color-scheme: dark;
+}
+.pro-wordmark {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-family: var(--ev-font-display); font-weight: 700; color: var(--ev-text);
+}
+/* Light-surface components used inside Pro pages */
+.pro-room .ev-card-light {
+  background: var(--ev-surface); border: 1px solid var(--ev-border); color: var(--ev-text);
+}
+.pro-room .ev-btn-dark { background: var(--ev-gold); color: var(--ev-navy-deep); }
+.pro-room .ev-btn-dark:hover:not(:disabled) { background: #F0C65E; }
+.pro-room .ev-btn-outline-light {
+  background: transparent; color: var(--ev-text);
+  border: 1px solid var(--ev-border-strong);
+}
+.pro-room .ev-btn-outline-light:hover:not(:disabled) { color: var(--ev-text); border-color: var(--ev-gold-border); }
+.pro-room .ev-btn-ghost-light { background: transparent; color: var(--ev-text-muted); }
+.pro-room .ev-btn-ghost-light:hover:not(:disabled) { color: var(--ev-text); background: rgba(255, 255, 255, 0.06); }
+.pro-room .pro-back { color: var(--ev-text-faint); }
+.pro-room .pro-back:hover { color: var(--ev-text); }
+.pro-room .pro-input::placeholder, .pro-room .pro-textarea::placeholder { color: var(--ev-text-faint); }
+/* The manuscript is paper inside the workshop: pin light-surface token
+   values locally so marks/notes keep their paper contrast. */
+.pro-room .pro-manuscript {
+  /* Specificity: must beat .pro-room .ev-card-light above — paper stays paper. */
+  background: #fffdf8; color: #2a2620; border: 1px solid var(--ev-border);
+  --ev-gold-600: #8A6810;
+  --ev-success: #17703F;
+  --ev-danger: #C2432E;
+}
 
 .pro-nav { padding: 0 1.5rem; padding-top: env(safe-area-inset-top, 0px); min-height: 60px; }
 .pro-back {
@@ -10,10 +60,6 @@
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0;
 }
 .pro-back:hover { color: var(--ev-ink); }
-.pro-tag {
-  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--ev-navy-deep); background: var(--ev-gold); padding: 0.2rem 0.55rem; border-radius: var(--ev-radius-full);
-}
 .pro-body { padding: 2rem 1.5rem calc(3rem + env(safe-area-inset-bottom, 0px)); max-width: 820px; margin: 0 auto; }
 .pro-body-wide { max-width: 1040px; }
 
@@ -124,3 +170,9 @@
 
 .pro-meta { font-size: 0.72rem; color: var(--ev-ink-faint); margin-top: 0.6rem; }
 .pro-empty { text-align: center; padding: 2.5rem 1.5rem; }
+
+/* Hub as workshop: applications in progress */
+.pro-next-step { font-size: 0.82rem; color: var(--ev-text); margin-top: 0.25rem; }
+.pro-progress-num { color: var(--ev-gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pro-app-row { align-items: flex-start; }
+@media (max-width: 640px) { .pro-app-row { flex-direction: column; } }

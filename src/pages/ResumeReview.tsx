@@ -7,6 +7,8 @@ import '@/styles/elevaid.css';
 import { ArrowLeft, Sparkles, RefreshCw, Loader2, FileText, AlertCircle, UploadCloud, ShieldCheck, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react';
 import { StudentProfile, ResumeReview as ResumeReviewRow, ReviewFixPriority, ResumeEdit } from '@/types/database';
 import { previewSuffix } from '@/lib/preview';
+import { useProAccess } from '@/hooks/useProAccess';
+import { track } from '@/lib/analytics';
 import { detectResumeFacts, reconcileAdviceText, reconcileEdits } from '@/lib/resumeAdvice';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -155,6 +157,7 @@ export default function ResumeReview() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const pv = previewSuffix(useLocation().search);
+  const { isPro } = useProAccess();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -353,6 +356,10 @@ export default function ResumeReview() {
         .rr-cat-fill { height: 100%; border-radius: 100px; }
         .rr-cat-score { font-size: 0.78rem; font-weight: 700; text-align: right; color: var(--ev-ink); }
 
+        .rr-pro-close { padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; border: 1px solid var(--ev-gold-border); background: var(--ev-gold-soft); }
+        .rr-pro-close-title { font-family: var(--ev-font-display); font-weight: 700; font-size: 1rem; color: var(--ev-ink); margin-bottom: 0.4rem; }
+        .rr-pro-close-body { font-size: 0.88rem; color: var(--ev-ink-muted); line-height: 1.55; margin: 0 0 0.9rem; }
+
         .rr-tailored {
           display: flex; gap: 0.75rem; align-items: flex-start; padding: 1rem 1.15rem; margin-bottom: 1.5rem;
           background: var(--ev-gold-soft); border: 1px solid var(--ev-gold-border); border-radius: var(--ev-radius-lg);
@@ -523,6 +530,16 @@ export default function ResumeReview() {
                         );
                       })}
                     </div>
+                  </div>
+
+                  <div className="ev-card-light rr-pro-close">
+                    <div className="rr-pro-close-title">{isPro ? 'Now check it against a scholarship.' : 'That was the general check.'}</div>
+                    <p className="rr-pro-close-body">{isPro
+                      ? "Pro reads this resume against each scholarship's criteria and flags what's missing, application by application."
+                      : "Pro goes further: it reads your resume against each scholarship you're applying to, flags what's missing, and shows you what improved after you revise."}</p>
+                    <Link to={`/pro${pv}`} onClick={() => track('pro_prompt_clicked', { surface: 'resume_review' })}>
+                      <button className="ev-btn ev-btn-dark">{isPro ? 'Open your workshop' : 'See how Pro works'}</button>
+                    </Link>
                   </div>
 
                   {displayTailoredNote && (

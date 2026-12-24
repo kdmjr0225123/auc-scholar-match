@@ -15,6 +15,7 @@ import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
 import { isQuickWin, selectQuickWins, sortMatches, type SortMode } from '@/lib/effort';
+import { ProTag } from '@/components/ProTag';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -101,6 +102,19 @@ export default function Dashboard() {
   const [sortMode, setSortMode] = useState<SortMode>('fit');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [foundingNumber, setFoundingNumber] = useState<number | null>(null);
+  const [promptForId, setPromptForId] = useState<string | null>(null);
+  const [dismissedPrompts, setDismissedPrompts] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('ev-pro-prompt-dismissed') ?? '[]')); }
+    catch { return new Set(); }
+  });
+  const dismissPrompt = (id: string, surface: string) => {
+    setDismissedPrompts(prev => {
+      const next = new Set(prev).add(id);
+      try { localStorage.setItem('ev-pro-prompt-dismissed', JSON.stringify([...next])); } catch { /* private mode */ }
+      return next;
+    });
+    track('pro_prompt_dismissed', { surface });
+  };
   const [outcomes, setOutcomes] = useState<Map<string, ApplicationOutcome>>(new Map());
   const [outcomeBusyId, setOutcomeBusyId] = useState<string | null>(null);
   const [wonDraftId, setWonDraftId] = useState<string | null>(null);
@@ -254,6 +268,7 @@ export default function Dashboard() {
       if (error) throw error;
 
       setAppliedIds(prev => new Set(prev).add(scholarship.id));
+      if (!isPro) setPromptForId(scholarship.id);
       track('marked_applied', { scholarship_id: scholarship.id, award_amount: scholarship.award_amount, quick_win: isQuickWin(scholarship) });
       setApplied(prev => [{ applicationId: data.id, appliedAt: data.applied_at, scholarship }, ...prev]);
       toast({ title: 'Marked as applied', description: `${scholarship.name} moved to your Applied section.` });
@@ -339,6 +354,22 @@ export default function Dashboard() {
 
   // Every match has already cleared each stated criterion as a hard filter
   // (src/lib/eligibility.ts), so `pass` is the full requirement list.
+  const renderProPrompt = (s: Scholarship) => {
+    if (isPro || promptForId !== s.id || dismissedPrompts.has(s.id)) return null;
+    return (
+      <div className="dc-pro-prompt">
+        <p>Applying to {s.name}? Pro can check your resume against what they're
+           looking for — and critique your essay draft before you submit.</p>
+        <div className="dc-pro-prompt-actions">
+          <Link to={`/pro${pv}`} onClick={() => track('pro_prompt_clicked', { surface: 'match_card' })}>
+            See how Pro works
+          </Link>
+          <button type="button" onClick={() => dismissPrompt(s.id, 'match_card')}>Not now</button>
+        </div>
+      </div>
+    );
+  };
+
   const renderCard = (s: MatchedScholarship, i: number) => {
     const linkChecked = formatLinkChecked(s);
     const expanded = expandedId === s.id;
@@ -407,7 +438,7 @@ export default function Dashboard() {
         )}
         <div className="dc-spacer" />
         {s.application_url && (
-          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer" onClick={() => track('apply_clicked', { scholarship_id: s.id, may_qualify: s.mayQualify, award_amount: s.award_amount, quick_win: isQuickWin(s) })}>
+          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer" onClick={() => { track('apply_clicked', { scholarship_id: s.id, may_qualify: s.mayQualify, award_amount: s.award_amount, quick_win: isQuickWin(s) }); if (!isPro) setPromptForId(s.id); }}>
             Apply <ExternalLink size={13} />
           </a>
         )}
@@ -420,6 +451,7 @@ export default function Dashboard() {
           {markingId === s.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           Mark applied
         </button>
+        {renderProPrompt(s)}
       </div>
     );
   };
@@ -527,6 +559,14 @@ export default function Dashboard() {
         .dc-mark-applied:hover:not(:disabled) { color: var(--ev-success); border-color: var(--ev-success-soft); background: var(--ev-success-soft); }
         .dc-mark-applied:disabled { opacity: 0.6; cursor: not-allowed; }
 
+        .dc-pro-prompt { margin-top: 0.75rem; padding: 0.85rem 1rem; border: 1px solid var(--ev-gold-border);
+          background: var(--ev-gold-soft); border-radius: var(--ev-radius-md); font-size: 0.82rem; line-height: 1.5; color: var(--ev-ink); }
+        .dc-pro-prompt p { margin: 0 0 0.5rem; }
+        .dc-pro-prompt-actions { display: flex; gap: 1rem; align-items: center; }
+        .dc-pro-prompt-actions a { font-weight: 700; color: var(--ev-gold-600); text-decoration: none; }
+        .dc-pro-prompt-actions button { background: none; border: none; color: var(--ev-ink-faint);
+          font-size: 0.82rem; cursor: pointer; padding: 0; font-family: var(--ev-font-body); }
+
         .dc-applied-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; font-weight: 700; color: var(--ev-success); white-space: nowrap; }
         .dc-unmark {
           margin-top: 0.5rem; background: none; border: none; color: var(--ev-ink-faint);
@@ -575,6 +615,8 @@ export default function Dashboard() {
           .reveal-stats { gap: 1.5rem; }
           .rev-stat-n { font-size: 1.1rem; }
           .dash-resume-cta { padding: 0.8rem 1rem; margin-bottom: 1rem; }
+          .dash-pro-prompt-card { flex-wrap: wrap; }
+          .dash-pro-prompt-card .dash-resume-cta-text { flex: 1 1 calc(100% - 3rem); }
           .dash-resume-cta-icon { width: 34px; height: 34px; }
           .dash-view-tabs { margin-bottom: 0.9rem; }
           .dash-section-label { margin-bottom: 0.75rem; }
@@ -611,6 +653,7 @@ export default function Dashboard() {
           <Link className="ev-logo" to="/" style={{ color: 'var(--ev-ink)' }}>
             <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
             <span className="dash-wordmark">Elevaid</span>
+            {isPro && <ProTag />}
           </Link>
           <div className="dash-nav-r">
             <Link className="ev-btn ev-btn-outline-light" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to={`/resume-review${pv}`}>
@@ -627,7 +670,7 @@ export default function Dashboard() {
               <div className="reveal-label">Scholarships matched to your profile</div>
               {theme && <div className="reveal-school-tag">{theme.short}</div>}
               {foundingNumber && (
-                <div className="reveal-school-tag" style={{ marginLeft: theme ? '0.4rem' : 0, background: 'var(--ev-gold)', color: 'var(--ev-navy-deep)', border: '1px solid var(--ev-gold)' }}>
+                <div className="reveal-school-tag" style={{ marginLeft: theme ? '0.4rem' : 0, background: 'transparent', color: 'var(--ev-gold)', border: '1px solid var(--ev-gold-border)' }}>
                   Founding member {foundingNumber}
                 </div>
               )}
@@ -666,10 +709,24 @@ export default function Dashboard() {
               <div className="dash-resume-cta-icon"><GraduationCap size={18} /></div>
               <div className="dash-resume-cta-text">
                 <div className="dash-resume-cta-title">Elevaid Pro</div>
-                <div className="dash-resume-cta-sub">Tune your resume to a scholarship and get essay critique.</div>
+                <div className="dash-resume-cta-sub">Your workshop: strengthen your resume and critique your essays, application by application.</div>
               </div>
               <ChevronRight size={16} className="dash-resume-cta-arrow" />
             </Link>
+          )}
+
+          {!isPro && openMatches.length > 0 && !dismissedPrompts.has('__dashboard__') && (
+            <div className="dash-resume-cta dash-pro-prompt-card" style={{ cursor: 'default' }}>
+              <div className="dash-resume-cta-icon"><GraduationCap size={18} /></div>
+              <div className="dash-resume-cta-text">
+                <div className="dash-resume-cta-title">Elevaid Pro</div>
+                <div className="dash-resume-cta-sub">Free found the money. Pro helps you win it — resume strengthening and essay critique for each application. In pilot now.</div>
+              </div>
+              <Link to={`/pro${pv}`} className="ev-btn ev-btn-outline-light" style={{ flexShrink: 0 }}
+                onClick={() => track('pro_prompt_clicked', { surface: 'dashboard_card' })}>See how Pro works</Link>
+              <button type="button" className="ev-btn ev-btn-ghost-light" style={{ flexShrink: 0 }}
+                onClick={() => dismissPrompt('__dashboard__', 'dashboard_card')}>Not now</button>
+            </div>
           )}
 
           <div className="dash-view-tabs">
@@ -837,6 +894,7 @@ export default function Dashboard() {
                       {markingId === a.scholarship.id ? <Loader2 size={11} className="animate-spin" /> : <Undo2 size={11} />}
                       Move back to matches
                     </button>
+                    {renderProPrompt(a.scholarship)}
                   </div>
                 ))}
               </div>
