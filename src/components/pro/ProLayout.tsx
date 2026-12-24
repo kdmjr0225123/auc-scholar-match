@@ -4,6 +4,7 @@ import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import { scoreColor } from '@/lib/proClient';
 import { useProAccess } from '@/hooks/useProAccess';
 import { previewSuffix } from '@/lib/preview';
+import { ProTag } from '@/components/ProTag';
 import '@/styles/elevaid.css';
 import '@/styles/pro.css';
 
@@ -22,12 +23,12 @@ export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps)
   const { isPro, loading } = useProAccess();
 
   return (
-    <div className="ev-reset ev-shell-light">
-      <nav className="ev-nav ev-nav-light pro-nav">
+    <div className="ev-reset ev-shell-dark pro-room">
+      <nav className="ev-nav ev-nav-dark pro-nav">
         <button className="pro-back" onClick={() => navigate(`${backTo}${pv}`)}>
           <ArrowLeft size={15} /> {backLabel}
         </button>
-        <span className="pro-tag">Pro</span>
+        <span className="pro-wordmark">Elevaid <ProTag /></span>
       </nav>
       <main className={`pro-body${wide ? ' pro-body-wide' : ''}`}>
         {loading ? (
@@ -48,12 +49,20 @@ function ProGate() {
   return (
     <div className="ev-card-light pro-card pro-empty">
       <div className="pro-tile-icon" style={{ margin: '0 auto 1rem' }}><Lock size={18} /></div>
-      <h1 className="pro-title" style={{ fontSize: '1.25rem' }}>Elevaid Pro is in pilot</h1>
-      <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>
-        Free Elevaid finds the money. Pro helps you win it: resume coaching for each scholarship and essay critique
-        that keeps every word yours. We're opening it to a first group of students this term.
+      <h1 className="pro-title" style={{ fontSize: '1.25rem' }}>Elevaid Pro is in pilot.</h1>
+      <p className="pro-sub" style={{ margin: '0 auto 1rem' }}>
+        Pro is the coaching layer on top of Elevaid: resume strengthening for each
+        application, essay critique that coaches in your own words, and a story
+        bank that remembers what you've told.
       </p>
-      <Link to={`/dashboard${pv}`}><button className="ev-btn ev-btn-dark">Back to your matches</button></Link>
+      <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>
+        Right now Pro is free for our founding cohort of 25 AUC students while we
+        prove it works, and we're partnering with AUC offices to sponsor it for
+        all students. Elevaid itself stays free, always — your matches, deadlines,
+        and tracking aren't going anywhere.
+      </p>
+      <Link to={`/dashboard${pv}`}><button className="ev-btn ev-btn-primary">Back to my matches</button></Link>
+      <p className="pro-hint" style={{ marginTop: '1rem' }}>Founding invites go out to students with an Elevaid account.</p>
     </div>
   );
 }

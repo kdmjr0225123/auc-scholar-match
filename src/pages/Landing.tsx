@@ -5,6 +5,7 @@ import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import MatchPreview from '@/components/MatchPreview';
+import { ProTag } from '@/components/ProTag';
 import { SCHOOL_PAGES, type SchoolPage } from '@/lib/schoolPages';
 import { usePageMeta } from '@/lib/usePageMeta';
 import { awardPeriodLabel } from '@/lib/awardValue';
@@ -234,6 +235,36 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
 
 
+        <div className="ev-split-wrap">
+          <div className="ev-section ev-container">
+            <div className="ev-eyebrow">Elevaid and Elevaid Pro</div>
+            <div className="ev-heading ev-split-title">Free finds the money.<br />Pro helps you win it.</div>
+            <div className="ev-split-grid">
+              <div className="ev-split-card ev-split-free">
+                <div className="ev-split-label">Elevaid — free, always</div>
+                <p>Verified scholarships you actually qualify for, what each one requires, when it's due, and when we last checked the link. Your matches, deadlines, reminders, and application tracking — free for AUC students, always. No ads, no selling your data, no sweepstakes.</p>
+                <ul>
+                  <li>Matches checked requirement by requirement</li>
+                  <li>Due dates and deadline reminders</li>
+                  <li>Apply links direct to the sponsor</li>
+                  <li>Track what you applied for and won</li>
+                </ul>
+              </div>
+              <div className="ev-split-card ev-split-pro">
+                <div className="ev-split-label">Elevaid Pro — the coaching layer <ProTag /></div>
+                <p>Your resume checked against each scholarship's criteria, your essay critiqued line by line, your stories remembered. Pro coaches; it never writes for you. Your words stay yours.</p>
+                <ul>
+                  <li>Resume strengthening for each application</li>
+                  <li>Essay critique in your own words</li>
+                  <li>A story bank that remembers what you've told</li>
+                  <li>Revision history: see what got stronger</li>
+                </ul>
+              </div>
+            </div>
+            <p className="ev-split-note">During our founding pilot, Pro is free for the founding cohort. We're working with AUC offices to sponsor it for every student — students don't pay for the coach, and Elevaid itself stays free either way.</p>
+          </div>
+        </div>
+
         <div className="ev-diff-wrap">
           <div className="ev-section ev-container">
             <div className="ev-eyebrow">How Elevaid is different</div>
@@ -290,10 +321,11 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
           <div className="ev-founding-inner">
             <div>
               <div className="ev-eyebrow ev-eyebrow-dark">Founding Circle</div>
-              <div className="ev-founding-title">The first cohort is forming now.</div>
+              <div className="ev-founding-title">The founding cohort is forming.</div>
               <p className="ev-founding-body">
-                Twenty-five AUC students will make up Elevaid's founding cohort, with Pro free for the
-                pilot term. Seats are invite-based while the pilot runs. Create your account to see your
+                Twenty-five AUC students get Pro free for the pilot term, a numbered
+                founding badge, and a direct line to shape what we build. Seats are
+                invite-based while the pilot runs. Create your account to see your
                 matches today — founding invites go out from there.
                 {schoolPage ? ` ${schoolPage.foundingLine}` : ''}
               </p>

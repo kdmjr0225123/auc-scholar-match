@@ -633,3 +633,29 @@ a.ev-spine:hover .ev-spine-label { color: #fff; }
   .ev-diff-label { padding-top: 0.9rem; }
   .ev-diff-them { padding-bottom: 0.9rem; }
 }
+
+/* Flat gold PRO tag (solid = Pro access; founding badge is outline gold). */
+.pro-tag {
+  display: inline-flex; align-items: center;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ev-navy-deep); background: var(--ev-gold); padding: 0.2rem 0.55rem; border-radius: var(--ev-radius-full);
+  line-height: 1.2; white-space: nowrap;
+}
+
+/* Landing free/Pro split: light free card vs navy Pro card. */
+.ev-split-wrap { background: var(--ev-bg-light); border-top: 1px solid var(--ev-border-light); }
+.ev-split-title { font-size: clamp(1.5rem, 3.2vw, 2.1rem); margin: 0.4rem 0 0; }
+.ev-split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+@media (max-width: 720px) { .ev-split-grid { grid-template-columns: 1fr; } }
+.ev-split-card { border-radius: var(--ev-radius-lg); padding: 1.5rem; }
+.ev-split-free { background: var(--ev-surface-light); border: 1px solid var(--ev-border-light); color: var(--ev-ink); }
+.ev-split-pro { background: var(--ev-navy-deep); color: var(--ev-text); }
+.ev-split-label { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-family: var(--ev-font-display);
+  font-weight: 700; font-size: 0.95rem; margin-bottom: 0.75rem; }
+.ev-split-card p { font-size: 0.9rem; line-height: 1.6; margin: 0 0 1rem; }
+.ev-split-free p { color: var(--ev-ink-muted); }
+.ev-split-pro p { color: var(--ev-text-muted); }
+.ev-split-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.86rem; }
+.ev-split-free li { color: var(--ev-ink); }
+.ev-split-pro li { color: var(--ev-text); }
+.ev-split-note { font-size: 0.9rem; color: var(--ev-ink-muted); line-height: 1.65; max-width: 640px; margin: 1.25rem 0 0; }

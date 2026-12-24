@@ -8,12 +8,36 @@ import { checkEligibility } from '@/lib/eligibility';
 import { countWords } from '@/lib/proCoaching';
 import { ProLayout } from '@/components/pro/ProLayout';
 import { previewSuffix } from '@/lib/preview';
+import { formatDate } from '@/lib/dates';
 import type { Essay, Scholarship, StudentProfile, StudentStory } from '@/types/database';
 
 interface ScholarshipOption extends Scholarship {
   applied: boolean;
   matchScore: number;
 }
+
+interface LatestReview {
+  scholarship_id: string;
+  fit_score: number;
+  // On the latest review row, flags are the still-open set (ResumeStrengthen
+  // renders them as "What to fix"); improvement.resolved_flags is separate.
+  flags: unknown[] | null;
+  improvement: { fit_from: number; fit_to: number; resolved_flags: string[] } | null;
+}
+
+interface CritiqueSummary { latest: number; first: number; count: number; }
+
+const dueLine = (deadline: string | null | undefined): string => {
+  if (!deadline) return 'No deadline listed';
+  const [y, m, d] = deadline.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return 'No deadline listed';
+  const due = new Date(y, m - 1, d);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((due.getTime() - today.getTime()) / 86400000);
+  const left = days < 0 ? 'closed' : days === 0 ? 'due today' : `${days} day${days === 1 ? '' : 's'} left`;
+  return `Due ${formatDate(deadline, { month: 'short', day: 'numeric' })} · ${left}`;
+};
 
 export default function ProHub() {
   return (
@@ -33,6 +57,9 @@ function ProHubContent() {
   const [options, setOptions] = useState<ScholarshipOption[]>([]);
   const [essays, setEssays] = useState<(Essay & { scholarship_name: string | null })[]>([]);
   const [stories, setStories] = useState<StudentStory[]>([]);
+  const [latestReview, setLatestReview] = useState<Map<string, LatestReview>>(new Map());
+  const [critiques, setCritiques] = useState<Map<string, CritiqueSummary>>(new Map());
+  const [draftCounts, setDraftCounts] = useState<Map<string, number>>(new Map());
   const [filter, setFilter] = useState('');
 
   const [newEssayFor, setNewEssayFor] = useState<string | null>(params.get('essayFor'));
@@ -49,14 +76,39 @@ function ProHubContent() {
     if (!user) return;
     (async () => {
       try {
-        const [profileRes, scholarshipsRes, appsRes, essaysRes, storiesRes] = await Promise.all([
+        const [profileRes, scholarshipsRes, appsRes, essaysRes, storiesRes, reviewsRes, critiquesRes, draftsRes] = await Promise.all([
           supabase.from('student_profiles').select('*').eq('user_id', user.id).maybeSingle(),
           supabase.from('scholarships').select('*, eligibility_rules (*)').eq('is_active', true),
           supabase.from('student_applications').select('scholarship_id').eq('user_id', user.id),
           supabase.from('essays').select('*, scholarships (name)').eq('user_id', user.id).order('updated_at', { ascending: false }),
           supabase.from('student_stories').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('scholarship_resume_reviews').select('scholarship_id, fit_score, flags, improvement, created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('essay_critiques').select('essay_id, overall_score, created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('essay_drafts').select('essay_id').eq('user_id', user.id),
         ]);
-        for (const r of [profileRes, scholarshipsRes, appsRes, essaysRes, storiesRes]) if (r.error) throw r.error;
+        for (const r of [profileRes, scholarshipsRes, appsRes, essaysRes, storiesRes, reviewsRes, critiquesRes, draftsRes]) if (r.error) throw r.error;
+
+        const reviewMap = new Map<string, LatestReview>();
+        for (const r of (reviewsRes.data ?? []) as LatestReview[]) {
+          if (!reviewMap.has(r.scholarship_id)) reviewMap.set(r.scholarship_id, r);
+        }
+        setLatestReview(reviewMap);
+
+        const critiqueMap = new Map<string, CritiqueSummary>();
+        for (const c of (critiquesRes.data ?? []) as { essay_id: string; overall_score: number }[]) {
+          const prev = critiqueMap.get(c.essay_id);
+          // Rows are newest-first: first seen is latest, last seen is first.
+          critiqueMap.set(c.essay_id, prev
+            ? { latest: prev.latest, first: c.overall_score, count: prev.count + 1 }
+            : { latest: c.overall_score, first: c.overall_score, count: 1 });
+        }
+        setCritiques(critiqueMap);
+
+        const draftMap = new Map<string, number>();
+        for (const d of (draftsRes.data ?? []) as { essay_id: string }[]) {
+          draftMap.set(d.essay_id, (draftMap.get(d.essay_id) ?? 0) + 1);
+        }
+        setDraftCounts(draftMap);
 
         const profile = profileRes.data as StudentProfile | null;
         const appliedIds = new Set((appsRes.data ?? []).map((a: { scholarship_id: string }) => a.scholarship_id));
@@ -86,6 +138,65 @@ function ProHubContent() {
     const list = q ? options.filter(o => `${o.name} ${o.provider}`.toLowerCase().includes(q)) : options;
     return list.slice(0, 12);
   }, [options, filter]);
+
+  const inProgress = useMemo(() => {
+    const ids = new Set<string>();
+    options.forEach(o => { if (o.applied) ids.add(o.id); });
+    essays.forEach(e => { if (e.scholarship_id) ids.add(e.scholarship_id); });
+    latestReview.forEach((_, id) => ids.add(id));
+    const deadlineKey = (s: ScholarshipOption) => (s.deadline ? s.deadline.slice(0, 10) : '9999-12-31');
+    return [...ids]
+      .map(id => options.find(o => o.id === id))
+      .filter((s): s is ScholarshipOption => !!s)
+      .map(s => ({
+        scholarship: s,
+        essay: essays.find(e => e.scholarship_id === s.id) ?? null,
+        review: latestReview.get(s.id) ?? null,
+      }))
+      .sort((a, b) => deadlineKey(a.scholarship).localeCompare(deadlineKey(b.scholarship)));
+  }, [options, essays, latestReview]);
+
+  const nextDeadline = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return inProgress.map(a => a.scholarship.deadline?.slice(0, 10)).find(d => d && d >= today) ?? null;
+  }, [inProgress]);
+
+  const nextStepFor = (a: (typeof inProgress)[number]): string => {
+    if (a.scholarship.applied) return 'Applied — report the outcome when you hear back';
+    if (!a.review) return 'Next: strengthen your resume for this scholarship';
+    const openFlags = Array.isArray(a.review.flags) ? a.review.flags.length : 0;
+    if (openFlags > 0) return `Next: fix ${openFlags} resume flag${openFlags === 1 ? '' : 's'}, then re-check`;
+    if (!a.essay) return 'Next: start your essay';
+    const critique = critiques.get(a.essay.id);
+    if (!critique) return 'Next: save a draft and get critique';
+    return `Next: revise — ${critique.latest} on your last critique`;
+  };
+
+  const progressLine = (a: (typeof inProgress)[number]) => {
+    const parts: React.ReactNode[] = [];
+    if (a.review?.improvement) {
+      const imp = a.review.improvement;
+      parts.push(
+        <>Resume fit <span className="pro-progress-num">{imp.fit_from} → {imp.fit_to}</span>
+        {imp.resolved_flags.length > 0 && <> · <span className="pro-progress-num">{imp.resolved_flags.length}</span> flag{imp.resolved_flags.length === 1 ? '' : 's'} fixed</>}</>,
+      );
+    } else if (a.review) {
+      parts.push(<>Resume fit <span className="pro-progress-num">{a.review.fit_score}</span></>);
+    }
+    if (a.essay) {
+      const critique = critiques.get(a.essay.id);
+      const drafts = draftCounts.get(a.essay.id) ?? 0;
+      if (critique && critique.count > 1) {
+        parts.push(<>Essay <span className="pro-progress-num">{critique.first} → {critique.latest}</span>{drafts > 0 && <> · {drafts} draft{drafts === 1 ? '' : 's'}</>}</>);
+      } else if (critique) {
+        parts.push(<>Essay <span className="pro-progress-num">{critique.latest}</span>{drafts > 0 && <> · {drafts} draft{drafts === 1 ? '' : 's'}</>}</>);
+      } else if (drafts > 0) {
+        parts.push(<>{drafts} draft{drafts === 1 ? '' : 's'} saved</>);
+      }
+    }
+    if (parts.length === 0) return null;
+    return <>{parts.map((part, i) => <span key={i}> · {part}</span>)}</>;
+  };
 
   const startEssay = (scholarshipId: string | null) => {
     setNewEssayFor(scholarshipId ?? '');
@@ -163,13 +274,43 @@ function ProHubContent() {
 
   return (
     <>
-      <h1 className="pro-title">Win the scholarships you matched</h1>
+      <h1 className="pro-title">Your workshop.</h1>
       <p className="pro-sub">
-        Pick a scholarship to tune your resume to what that provider looks for, or start an essay and get critique
-        that coaches you without writing for you.
+        {inProgress.length > 0
+          ? `${inProgress.length} application${inProgress.length === 1 ? '' : 's'} in progress${nextDeadline ? ` · next deadline ${formatDate(nextDeadline, { month: 'short', day: 'numeric' })}` : ''}. Pick up where you left off.`
+          : 'Pick a scholarship below and start your first application. Pro strengthens your resume and critiques your essay for that specific award.'}
       </p>
 
-      <div className="pro-section-label">Your scholarships</div>
+      {inProgress.length > 0 && (
+        <>
+          <div className="pro-section-label">Applications in progress</div>
+          <div className="pro-list">
+            {inProgress.map(a => (
+              <div key={a.scholarship.id} className="pro-row pro-app-row">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{a.scholarship.name}</div>
+                  <div className="pro-row-meta">{dueLine(a.scholarship.deadline)}{progressLine(a)}</div>
+                  <div className="pro-next-step">{nextStepFor(a)}</div>
+                </div>
+                <div className="pro-actions" style={{ flexShrink: 0 }}>
+                  <Link to={`/pro/resume/${a.scholarship.id}${pv}`}>
+                    <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Strengthen</button>
+                  </Link>
+                  {a.essay ? (
+                    <Link to={`/pro/essays/${a.essay.id}${pv}`}>
+                      <button className="ev-btn ev-btn-primary"><PenLine size={14} /> Critique</button>
+                    </Link>
+                  ) : (
+                    <button className="ev-btn ev-btn-primary" onClick={() => startEssay(a.scholarship.id)}><PenLine size={14} /> Essay</button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="pro-section-label">Start a new application</div>
       <input
         className="pro-input"
         placeholder="Search your matches"
@@ -194,7 +335,7 @@ function ProHubContent() {
               </div>
               <div className="pro-actions" style={{ flexShrink: 0 }}>
                 <Link to={`/pro/resume/${s.id}${pv}`}>
-                  <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Resume</button>
+                  <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Strengthen</button>
                 </Link>
                 <button className="ev-btn ev-btn-dark" onClick={() => startEssay(s.id)}><PenLine size={14} /> Essay</button>
               </div>
