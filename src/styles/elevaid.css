@@ -466,6 +466,10 @@ button:focus-visible {
 .ev-spine-mark { font-family: var(--ev-font-display); font-weight: 700; font-size: 1.5rem; color: var(--ev-gold); line-height: 1; }
 .ev-spine-rule { width: 20px; height: 1.5px; background: var(--ev-border-strong); margin: 0.55rem 0 0.5rem; }
 .ev-spine-label { font-weight: 600; font-size: 0.75rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ev-text-muted); line-height: 1.35; }
+a.ev-spine { text-decoration: none; color: inherit; }
+a.ev-spine:hover .ev-spine-label { color: #fff; }
+.ev-spine-active .ev-spine-mark { background: var(--ev-gold); color: var(--ev-navy-deep); padding: 0.2rem 0.45rem; border-radius: var(--ev-radius-sm, 6px); }
+.ev-spine-active .ev-spine-label { color: #fff; }
 
 .ev-preview-wrap { background: var(--ev-bg-light); padding: 3rem 1.5rem 0; }
 .ev-preview-label { text-align: center; font-size: 0.75rem; color: var(--ev-ink-faint); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 1.25rem; }
@@ -507,7 +511,7 @@ button:focus-visible {
 
 .ev-foot { display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); background: var(--ev-surface-light); border-top: 1px solid var(--ev-border-light); flex-wrap: wrap; gap: 0.75rem; }
 .ev-foot-copy { font-size: 0.75rem; color: var(--ev-ink-faint); }
-.ev-foot-links { display: flex; gap: 1.25rem; font-size: 0.75rem; }
+.ev-foot-links { display: flex; gap: 1.25rem; font-size: 0.75rem; flex-wrap: wrap; }
 .ev-foot-links a { color: var(--ev-ink-muted); text-decoration: none; padding: 0.5rem 0; }
 .ev-foot-links a:hover { color: var(--ev-ink); text-decoration: underline; text-underline-offset: 3px; }
 .ev-nav-actions { display: flex; gap: 0.5rem; align-items: center; }

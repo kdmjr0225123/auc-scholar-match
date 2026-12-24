@@ -23,10 +23,11 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPreview } from "@/lib/preview";
+import { schoolPageBySlug, type SchoolPage } from "@/lib/schoolPages";
 
 const queryClient = new QueryClient();
 
-function LandingRoute() {
+function LandingRoute({ schoolPage }: { schoolPage?: SchoolPage }) {
   const { user, loading, userRole, isOwner } = useAuth();
   const location = useLocation();
   // Owner normally lands on /console, but ?preview=1 lets them view their
@@ -35,7 +36,15 @@ function LandingRoute() {
   // they see the public landing either way.
   const ownerPreview = isOwner && userRole === "admin" && isPreview(location.search);
   if (!loading && user && isOwner && userRole === "admin" && !ownerPreview) return <Navigate to="/console" replace />;
-  return <Landing />;
+  return <Landing schoolPage={schoolPage} />;
+}
+
+// Per-school doors into the same Landing (owner-preview behavior
+// identical). Four literal routes below — the school list is closed.
+function SchoolLandingRoute({ slug }: { slug: string }) {
+  const page = schoolPageBySlug(slug);
+  if (!page) return <Navigate to="/" replace />;
+  return <LandingRoute schoolPage={page} />;
 }
 
 const App = () => (
@@ -48,6 +57,10 @@ const App = () => (
           <ErrorBoundary>
             <Routes>
               <Route path="/" element={<LandingRoute />} />
+              <Route path="/morehouse" element={<SchoolLandingRoute slug="morehouse" />} />
+              <Route path="/spelman" element={<SchoolLandingRoute slug="spelman" />} />
+              <Route path="/clark-atlanta" element={<SchoolLandingRoute slug="clark-atlanta" />} />
+              <Route path="/morris-brown" element={<SchoolLandingRoute slug="morris-brown" />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/invite/:code" element={<Invite />} />
               <Route path="/privacy" element={<Privacy />} />

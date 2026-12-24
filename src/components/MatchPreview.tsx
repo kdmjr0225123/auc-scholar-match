@@ -16,14 +16,20 @@ import {
 // No-account teaser: school + major + GPA band -> estimated match count,
 // total dollars, and up to three real examples, via the
 // public_match_preview RPC (aggregates only; the catalog never leaves the
-// server). Nothing entered here is stored; the only analytics property is
-// the school. If the RPC isn't deployed yet the section degrades to a
+// server). Nothing entered here is stored; the only analytics properties
+// are the school and whether the visit came via a school page. If the RPC
+// isn't deployed yet the section degrades to a
 // plain account CTA instead of breaking the landing page.
 
 type Status = 'idle' | 'loading' | 'done' | 'unavailable';
 
-export default function MatchPreview({ onCreateAccount }: { onCreateAccount: () => void }) {
-  const [school, setSchool] = useState<PreviewSchool | ''>('');
+export default function MatchPreview({ onCreateAccount, initialSchool }: {
+  onCreateAccount: () => void;
+  initialSchool?: PreviewSchool;
+}) {
+  // Pre-selected on per-school pages; chips stay changeable so a student
+  // sent another school's link is never trapped.
+  const [school, setSchool] = useState<PreviewSchool | ''>(initialSchool ?? '');
   const [major, setMajor] = useState('');
   const [band, setBand] = useState<GpaBand | ''>('');
   const [status, setStatus] = useState<Status>('idle');
@@ -47,7 +53,7 @@ export default function MatchPreview({ onCreateAccount }: { onCreateAccount: () 
     }
     setResult(parsed);
     setStatus('done');
-    track('match_preview_viewed', { school });
+    track('match_preview_viewed', { school, source: initialSchool ? 'school_page' : 'landing' });
   }
 
   return (
