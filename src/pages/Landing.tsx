@@ -172,7 +172,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     <span className="ev-spine-mark">{s.initials}</span>
                     <span className="ev-spine-rule" />
                     <span className="ev-spine-label">{s.label}</span>
-                    <span className="ev-spine-cue">See matches <ArrowRight size={11} /></span>
+                    <span className="ev-spine-cue">See {s.short} matches <ArrowRight size={11} /></span>
                   </a>
                 );
               })}

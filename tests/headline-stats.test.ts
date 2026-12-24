@@ -48,5 +48,6 @@ test("landing stats never render a dash placeholder", () => {
 test("school tiles link to their school pages with link cue", () => {
   const landing = readFileSync(new URL("../src/pages/Landing.tsx", import.meta.url), "utf8");
   assert.match(landing, /href=\{page \? `\/\$\{page\.slug\}`/);
-  assert.match(landing, /ev-spine-cue/);
+  assert.match(landing, /See \{s\.short\} matches/);
+  assert.match(landing, /aria-label=\{page \? `Elevaid for/);
 });
