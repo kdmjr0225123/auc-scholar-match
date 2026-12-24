@@ -371,6 +371,28 @@ serve(async (req: Request) => {
       ? `\nVerified already present on the resume (code-checked, do NOT advise adding these or claim they are missing): ${verifiedPresent.join(", ")}.`
       : "";
 
+    // Per-user daily AI quota (10/day), same consume_ai_quota RPC as the
+    // Pro functions. Fails open until the migration is applied so a
+    // redeploy before the SQL cannot break resume review.
+    const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_ai_quota", {
+      _user_id: userId,
+      _feature: "resume_review",
+      _daily_limit: 10,
+    });
+    if (quotaError) {
+      const missing =
+        quotaError.code === "PGRST202" ||
+        quotaError.code === "42883" ||
+        /consume_ai_quota/.test(quotaError.message ?? "");
+      if (!missing) throw quotaError;
+      console.warn("consume_ai_quota not applied yet; AI quota not enforced");
+    } else if (!quotaAllowed) {
+      return jsonResponse(
+        { error: "rate_limited", message: "You've hit today's resume review limit. It resets tomorrow." },
+        429,
+      );
+    }
+
     // Groq's free tier is fast but not instant — bound the call so a stalled
     // upstream request fails fast with a clear message instead of riding out
     // the edge function's own wall-clock limit.

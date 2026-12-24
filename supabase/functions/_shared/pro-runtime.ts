@@ -61,6 +61,56 @@ export async function requireProCaller(req: Request): Promise<ProCaller> {
   return { userId: userData.user.id, admin };
 }
 
+// Per-user daily AI quota (Groq spend control), enforced by the
+// consume_ai_quota RPC in migration
+// 20261224020000_guardrail_hardening_stories_rls_ai_quota.sql.
+// Consume-on-attempt: failed model calls still cost, and the limits
+// absorb retries. Until that migration is applied the RPC does not
+// exist; that one case fails open (with a log) so redeploying these
+// functions before applying the migration cannot break coaching.
+// Any other quota error still throws.
+export const AI_DAILY_LIMITS: Record<string, number> = {
+  essay_critique: 20,
+  resume_strengthen: 20,
+  resume_review: 10,
+};
+
+export function isMissingQuotaRpc(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  if (!e) return false;
+  return (
+    e.code === "PGRST202" ||
+    e.code === "42883" ||
+    /consume_ai_quota/.test(e.message ?? "")
+  );
+}
+
+export async function enforceAiQuota(
+  admin: SupabaseClient,
+  userId: string,
+  feature: keyof typeof AI_DAILY_LIMITS,
+): Promise<void> {
+  const { data: allowed, error } = await admin.rpc("consume_ai_quota", {
+    _user_id: userId,
+    _feature: feature,
+    _daily_limit: AI_DAILY_LIMITS[feature],
+  });
+  if (error) {
+    if (isMissingQuotaRpc(error)) {
+      console.warn("consume_ai_quota not applied yet; AI quota not enforced");
+      return;
+    }
+    throw error;
+  }
+  if (!allowed) {
+    throw new HttpError(
+      429,
+      "rate_limited",
+      "You've hit today's coaching limit. It resets tomorrow \u2014 your drafts are saved.",
+    );
+  }
+}
+
 /** One JSON-mode chat call with a hard timeout. Returns the parsed object. */
 export async function callModelJson(system: string, user: string, timeoutMs = 30_000): Promise<any> {
   const controller = new AbortController();

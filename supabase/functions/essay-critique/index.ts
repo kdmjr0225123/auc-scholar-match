@@ -25,7 +25,7 @@ import {
   wordLimitStatus,
   type EssayCategory,
 } from "../_shared/proCoaching.ts";
-import { CORS_HEADERS, GROQ_MODEL, HttpError, callModelJson, handleError, jsonResponse, requireProCaller } from "../_shared/pro-runtime.ts";
+import { CORS_HEADERS, GROQ_MODEL, HttpError, callModelJson, enforceAiQuota, handleError, jsonResponse, requireProCaller } from "../_shared/pro-runtime.ts";
 
 const NOTE_KINDS = ["vague", "generic", "missing_story", "off_prompt", "strength"] as const;
 
@@ -131,6 +131,7 @@ serve(async (req: Request) => {
       .filter(Boolean)
       .join("\n\n");
 
+    await enforceAiQuota(admin, userId, "essay_critique");
     const parsed = await callModelJson(SYSTEM_PROMPT, `${context}\n\nStudent's ${draft.kind}:\n\n${text}`);
 
     let redactions = 0;

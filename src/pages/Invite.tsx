@@ -88,6 +88,7 @@ export default function Invite() {
       });
       if (claimError) throw new Error(claimError.message);
       track('invite_claimed', { member_number: open?.member_number, school: form.school });
+      window.dispatchEvent(new Event('elevaid:invite-claimed'));
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
@@ -190,6 +191,7 @@ export default function Invite() {
                 {isOwner ? 'Preview only: you are signed in as the owner' : busy ? 'Setting up your account' : <>Claim my spot <ArrowRight size={15} /></>}
               </button>
               <p className="inv-note">We set this page up with your first name, school, major and class. Nothing you type here is saved until you claim your spot.</p>
+              <p className="inv-note">One measurement note: because the Founding Circle is a pilot, your in-app activity (matches viewed, applications marked, Pro checks run) is linked to your account so we can tell whether Elevaid actually helps students apply and win. It never includes your name or email in analytics, never your GPA, resume or essay text, and schools only ever see anonymous totals. Details in the <Link className="inv-link" to="/privacy">Privacy Policy</Link>.</p>
             </form>
           </>
         )}

@@ -30,7 +30,7 @@ import {
   type CriterionCoverage,
   type CriterionKey,
 } from "../_shared/proCoaching.ts";
-import { CORS_HEADERS, GROQ_MODEL, HttpError, callModelJson, handleError, jsonResponse, requireProCaller } from "../_shared/pro-runtime.ts";
+import { CORS_HEADERS, GROQ_MODEL, HttpError, callModelJson, enforceAiQuota, handleError, jsonResponse, requireProCaller } from "../_shared/pro-runtime.ts";
 
 const MAX_RESUME_CHARS = 12_000;
 const IMPACTS = ["high", "medium", "low"] as const;
@@ -149,6 +149,7 @@ serve(async (req: Request) => {
       ? `\n\nPrevious review flags (by index):\n${(previous.flags as any[]).map((f, i) => `${i}: [${f.kind}/${f.criterion}] ${f.issue}`).join("\n")}`
       : "";
 
+    await enforceAiQuota(admin, userId, "resume_strengthen");
     const parsed = await callModelJson(
       SYSTEM_PROMPT,
       `${scholarshipContext}\n\n${studentContext}${previousContext}\n\nResume text:\n\n${resumeText}`,

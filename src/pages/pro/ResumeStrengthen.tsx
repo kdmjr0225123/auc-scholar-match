@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ProLayout, ScoreRing } from '@/components/pro/ProLayout';
 import { invokePro } from '@/lib/proClient';
+import { track } from '@/lib/analytics';
 import type { Scholarship, ScholarshipResumeReview } from '@/types/database';
 
 const KIND_LABEL: Record<string, string> = { gap: 'Gap', weak_line: 'Weak line', missing_evidence: 'Missing evidence' };
@@ -78,6 +79,11 @@ function ResumeStrengthenContent() {
     if (!data?.review) {
       toast({ variant: 'destructive', title: 'Couldn’t check your resume', description: message ?? undefined });
       return;
+    }
+    if (latest) {
+      track('resume_strengthen_rerun', { fit_score: data.review.fit_score, score_delta: data.review.fit_score - latest.fit_score });
+    } else {
+      track('resume_strengthen_run', { fit_score: data.review.fit_score, flag_count: data.review.flags?.length ?? 0, scholarship_amount: scholarship?.award_amount ?? null });
     }
     setReviews(prev => [data.review, ...prev]);
     setSelectedId(data.review.id);

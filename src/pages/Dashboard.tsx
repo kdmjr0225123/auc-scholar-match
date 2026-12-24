@@ -317,7 +317,7 @@ export default function Dashboard() {
       if (error) throw error;
       setOutcomes(prev => new Map(prev).set(scholarship.id, row));
       setWonDraftId(null);
-      track('outcome_reported', { outcome, award_amount: row.award_amount_snapshot });
+      track('outcome_reported', { outcome, amount: outcome === 'won' ? row.award_amount_snapshot : null, award_amount: row.award_amount_snapshot });
       toast({
         title: outcome === 'won' ? 'Congratulations — recorded' : 'Thanks for reporting back',
         description: outcome === 'won'
