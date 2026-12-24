@@ -5,6 +5,8 @@ import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import MatchPreview from '@/components/MatchPreview';
+import { SCHOOL_PAGES, type SchoolPage } from '@/lib/schoolPages';
+import { usePageMeta } from '@/lib/usePageMeta';
 import { awardPeriodLabel } from '@/lib/awardValue';
 import {
   GraduationCap,
@@ -36,8 +38,20 @@ interface PreviewScholarship {
   link_checked_at: string | null;
 }
 
-export default function Landing() {
+const DEFAULT_TITLE = 'Elevaid — Scholarship Matching for AUC Students';
+const DEFAULT_DESCRIPTION = 'Elevaid matches Morehouse, Spelman, Clark Atlanta, and Morris Brown students to scholarships they actually qualify for — and shows exactly why.';
+
+// One Landing for / and the four per-school pages. A school page differs
+// only in kicker/hero sub, preview pre-selection, spine highlight,
+// founding line, and title/meta — everything else is shared verbatim so
+// claims stay identical across schools. No per-school stats anywhere.
+export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
   const navigate = useNavigate();
+  usePageMeta(
+    schoolPage?.title ?? DEFAULT_TITLE,
+    schoolPage?.description ?? DEFAULT_DESCRIPTION,
+    schoolPage ? `/${schoolPage.slug}` : '/',
+  );
   const [stats, setStats] = useState<{ scholarships: number; activeScholarships: number; totalMatched: number; students: number } | null>(null);
   const [preview, setPreview] = useState<PreviewScholarship[]>([]);
   useEffect(() => {
@@ -110,12 +124,12 @@ export default function Landing() {
         <div className="ev-hero-wrap">
           <div className="ev-hero-grid">
             <div>
-              <div className="ev-kicker">Built for the Atlanta University Center</div>
+              <div className="ev-kicker">{schoolPage?.kicker ?? 'Built for the Atlanta University Center'}</div>
               <h1>
                 The scholarships<br />that fit you<br /><em>were always there.</em>
               </h1>
               <p className="ev-hero-sub">
-                Elevaid matches Morehouse, Spelman, Clark Atlanta, and Morris Brown students to scholarships they actually qualify for — and shows exactly why, requirement by requirement. Two minutes. Free, always.
+                {schoolPage?.heroSub ?? 'Elevaid matches Morehouse, Spelman, Clark Atlanta, and Morris Brown students to scholarships they actually qualify for — and shows exactly why, requirement by requirement. Two minutes. Free, always.'}
               </p>
               <div className="ev-hero-cta-row">
                 <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
@@ -131,20 +145,30 @@ export default function Landing() {
             </div>
 
             <div className="ev-spines">
-              {SCHOOLS.map(s => (
-                <div key={s.school} className="ev-spine">
-                  <span className="ev-spine-mark">{s.initials}</span>
-                  <span className="ev-spine-rule" />
-                  <span className="ev-spine-label">{s.short}</span>
-                </div>
-              ))}
+              {SCHOOLS.map(s => {
+                const page = SCHOOL_PAGES.find(p => p.school === s.school);
+                const active = schoolPage?.school === s.school;
+                return (
+                  <a
+                    key={s.school}
+                    href={page ? `/${page.slug}` : '/'}
+                    className={`ev-spine${active ? ' ev-spine-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={page ? `Elevaid for ${page.label} students` : undefined}
+                  >
+                    <span className="ev-spine-mark">{s.initials}</span>
+                    <span className="ev-spine-rule" />
+                    <span className="ev-spine-label">{s.short}</span>
+                  </a>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        <MatchPreview onCreateAccount={go} />
+        <MatchPreview onCreateAccount={go} initialSchool={schoolPage?.school} />
 
-        {preview.length > 0 && (
+        {!schoolPage && preview.length > 0 && (
           <div className="ev-preview-wrap">
             <div className="ev-preview-label">How a match looks — real scholarships currently live</div>
             <div className="ev-preview-grid">
@@ -271,6 +295,7 @@ export default function Landing() {
                 Twenty-five AUC students will make up Elevaid's founding cohort, with Pro free for the
                 pilot term. Seats are invite-based while the pilot runs. Create your account to see your
                 matches today — founding invites go out from there.
+                {schoolPage ? ` ${schoolPage.foundingLine}` : ''}
               </p>
             </div>
             <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
@@ -294,6 +319,7 @@ export default function Landing() {
             <span>Elevaid</span>
           </div>
           <div className="ev-foot-links">
+            {SCHOOL_PAGES.map(p => <a key={p.slug} href={`/${p.slug}`}>{p.short}</a>)}
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </div>

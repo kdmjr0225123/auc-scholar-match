@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { StudentProfile, Scholarship, EligibilityRule, School } from '@/types/database';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
-import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, X, FileText, Link2, Info, KeyRound } from 'lucide-react';
+import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronRight, Star, User, Check, Undo2, Loader2, CheckCircle2, X, FileText, Link2, Info, KeyRound, Zap } from 'lucide-react';
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO, isValid } from 'date-fns';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
@@ -14,6 +14,7 @@ import { formatDeadline } from '@/lib/dates';
 import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
+import { isQuickWin, selectQuickWins, sortMatches, type SortMode } from '@/lib/effort';
 
 interface MatchedScholarship extends Scholarship {
   matchPercentage: number;
@@ -97,6 +98,7 @@ export default function Dashboard() {
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [view, setView] = useState<'matches' | 'applied'>('matches');
+  const [sortMode, setSortMode] = useState<SortMode>('fit');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [foundingNumber, setFoundingNumber] = useState<number | null>(null);
   const [outcomes, setOutcomes] = useState<Map<string, ApplicationOutcome>>(new Map());
@@ -116,6 +118,13 @@ export default function Dashboard() {
   // Personal total: per-year normalized where classified, raw award_amount
   // as fallback for unclassified matches (public totals count classified only).
   const totalAvailable = openMatches.reduce((s, m) => s + (awardPerYearValue(m) ?? m.award_amount ?? 0), 0);
+  // Quick wins: display ordering only (src/lib/effort.ts). Default stays
+  // best fit; the "Start here" strip shows only until the first marked
+  // application, and stays hidden entirely when no quick wins exist
+  // (e.g. apply_type coverage is thin) rather than relaxing the bar.
+  const sortedOpen = sortMatches(openMatches, sortMode);
+  const quickWins = selectQuickWins(openMatches);
+  const showStrip = quickWins.length > 0 && applied.length === 0;
 
   useEffect(() => {
     if (user) loadData();
@@ -245,7 +254,7 @@ export default function Dashboard() {
       if (error) throw error;
 
       setAppliedIds(prev => new Set(prev).add(scholarship.id));
-      track('marked_applied', { scholarship_id: scholarship.id, award_amount: scholarship.award_amount });
+      track('marked_applied', { scholarship_id: scholarship.id, award_amount: scholarship.award_amount, quick_win: isQuickWin(scholarship) });
       setApplied(prev => [{ applicationId: data.id, appliedAt: data.applied_at, scholarship }, ...prev]);
       toast({ title: 'Marked as applied', description: `${scholarship.name} moved to your Applied section.` });
     } catch (err: any) {
@@ -333,8 +342,8 @@ export default function Dashboard() {
   const renderCard = (s: MatchedScholarship, i: number) => {
     const linkChecked = formatLinkChecked(s);
     const expanded = expandedId === s.id;
-    const applyType = (s as any).apply_type as string | undefined;
-    const applyNotes = (s as any).apply_notes as string | undefined;
+    const applyType = s.apply_type ?? undefined;
+    const applyNotes = s.apply_notes ?? undefined;
     const reqs = s.matchReasons.map(r => ({ pass: r.startsWith('pass:'), text: r.replace(/^pass:|^fail:/, '') }));
     const met = reqs.filter(r => r.pass).length;
     return (
@@ -354,11 +363,20 @@ export default function Dashboard() {
             {s.service_obligation && <span className="dc-label">Service commitment after graduation</span>}
           </div>
         )}
-        {applyType === 'direct_form' ? (
-          <div className="dc-tag"><Check size={12} /> Direct apply</div>
-        ) : applyType === 'account_required' ? (
-          <div className="dc-tag"><KeyRound size={12} /> Account required</div>
-        ) : null}
+        {(applyType === 'direct_form' || applyType === 'account_required') && (
+          <div className="dc-tags">
+            {applyType === 'direct_form' ? (
+              <div className="dc-tag"><Check size={12} /> Direct apply</div>
+            ) : (
+              <div className="dc-tag"><KeyRound size={12} /> Account required</div>
+            )}
+            {isQuickWin(s) && (
+              <div className="dc-tag dc-tag-quick" title="Direct application form — no account or nomination needed.">
+                <Zap size={12} /> Quick win
+              </div>
+            )}
+          </div>
+        )}
         <button
           type="button"
           className="dc-req-toggle"
@@ -389,7 +407,7 @@ export default function Dashboard() {
         )}
         <div className="dc-spacer" />
         {s.application_url && (
-          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer" onClick={() => track('apply_clicked', { scholarship_id: s.id, may_qualify: s.mayQualify, award_amount: s.award_amount })}>
+          <a className="ev-btn ev-btn-dark ev-btn-block" href={s.application_url} target="_blank" rel="noopener noreferrer" onClick={() => track('apply_clicked', { scholarship_id: s.id, may_qualify: s.mayQualify, award_amount: s.award_amount, quick_win: isQuickWin(s) })}>
             Apply <ExternalLink size={13} />
           </a>
         )}
@@ -467,6 +485,22 @@ export default function Dashboard() {
         .dc-labels { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
         .dc-label { font-size: 0.7rem; font-weight: 700; color: var(--ev-gold-600); background: var(--ev-gold-soft); padding: 0.15rem 0.55rem; border-radius: 99px; }
         .dc-tag { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.7rem; font-weight: 600; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
+        .dc-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+        .dc-tags .dc-tag { margin-bottom: 0; }
+        .dc-tag-quick { color: var(--ev-gold-600); border: 1px solid var(--ev-gold-border); border-radius: 99px; padding: 0.15rem 0.55rem; }
+        .dash-sort-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+        .dash-sort-row .dash-section-label { margin-bottom: 0; }
+        .dash-sort { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .dash-sort-btn {
+          background: none; border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-full);
+          padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 600; color: var(--ev-ink-faint);
+          cursor: pointer; transition: all 0.15s; min-height: 36px;
+        }
+        .dash-sort-btn:hover { color: var(--ev-ink); }
+        .dash-sort-btn.active { background: var(--ev-ink); border-color: var(--ev-ink); color: #fff; }
+        .dash-start-here { margin-bottom: 1.75rem; }
+        .dash-start-here .dash-section-label { margin-bottom: 0.35rem; }
+        .dash-start-sub { font-size: 0.8rem; color: var(--ev-ink-faint); margin: 0 0 0.85rem; }
         .dc-req-toggle {
           display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%;
           background: none; border: none; padding: 0; cursor: pointer; text-align: left;
@@ -668,9 +702,42 @@ export default function Dashboard() {
               </div>
             ) : (
               <>
-                <div className="dash-section-label">Your matches — sorted by best fit</div>
+                {showStrip && (
+                  <div className="dash-start-here">
+                    <div className="dash-section-label">Start here — quick wins</div>
+                    <p className="dash-start-sub">Direct application forms you already qualify for. Finish one, then come back for the bigger awards.</p>
+                    <div className="dash-grid">
+                      {quickWins.map(renderCard)}
+                    </div>
+                  </div>
+                )}
+                <div className="dash-sort-row">
+                  <div className="dash-section-label">
+                    {sortMode === 'quick'
+                      ? 'Your matches — quickest applications first'
+                      : sortMode === 'deadline'
+                        ? 'Your matches — soonest deadline first'
+                        : 'Your matches — sorted by best fit'}
+                  </div>
+                  <div className="dash-sort" role="group" aria-label="Sort your matches">
+                    {([['fit', 'Best fit'], ['quick', 'Quick wins'], ['deadline', 'Deadline']] as [SortMode, string][]).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        className={`dash-sort-btn${sortMode === mode ? ' active' : ''}`}
+                        aria-pressed={sortMode === mode}
+                        onClick={() => {
+                          if (mode !== sortMode) track('matches_sorted', { mode });
+                          setSortMode(mode);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="dash-grid">
-                  {openMatches.map(renderCard)}
+                  {sortedOpen.map(renderCard)}
                 </div>
                 {mayMatches.length > 0 && (
                   <>

@@ -66,6 +66,11 @@ export interface Scholarship {
   recipient_type?: string | null;
   service_obligation?: boolean | null;
   service_obligation_note?: string | null;
+  // Pipeline-classified application path: 'direct_form' (straight to the
+  // sponsor form) / 'account_required' / null = unclassified. Drives the
+  // Direct apply tag and quick-wins effort ordering (src/lib/effort.ts).
+  apply_type?: string | null;
+  apply_notes?: string | null;
 }
 
 export interface EligibilityRule {
