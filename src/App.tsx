@@ -24,6 +24,7 @@ import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPreview } from "@/lib/preview";
 import { schoolPageBySlug, type SchoolPage } from "@/lib/schoolPages";
+import { useAnalyticsIdentity } from "@/hooks/useAnalyticsIdentity";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +48,11 @@ function SchoolLandingRoute({ slug }: { slug: string }) {
   return <LandingRoute schoolPage={page} />;
 }
 
+function AnalyticsIdentity() {
+  useAnalyticsIdentity();
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -54,6 +60,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <AnalyticsIdentity />
           <ErrorBoundary>
             <Routes>
               <Route path="/" element={<LandingRoute />} />

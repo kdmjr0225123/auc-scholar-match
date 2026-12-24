@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AppRole } from '@/types/database';
+import { resetAnalytics } from '@/lib/analytics';
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -72,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
   const signOut = async () => {
+    // Drop any founding-cohort analytics identity first, so events on a
+    // shared device after sign-out are anonymous with a fresh distinct_id.
+    resetAnalytics();
     // Global sign-out revokes the refresh token server-side, but supabase-js
     // keeps the local session when that request errors (network, 5xx) — and
     // the error was previously ignored, so the persisted session restored

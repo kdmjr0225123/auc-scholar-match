@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ProLayout, ScoreRing } from '@/components/pro/ProLayout';
 import { invokePro } from '@/lib/proClient';
+import { track } from '@/lib/analytics';
 import { countWords, findAnchorSpan, findStoryOveruse, wordLimitStatus, type StoryUse } from '@/lib/proCoaching';
 import type { Essay, EssayCritique, EssayDraft, EssayDraftKind, EssayNote, StudentStory } from '@/types/database';
 
@@ -112,6 +113,7 @@ function EssayWorkspaceContent() {
       return null;
     }
     const draft = data as EssayDraft;
+    track('essay_draft_saved', { version: draft.version, word_count: draft.word_count });
     setDrafts(prev => [draft, ...prev]);
     setViewDraftId(draft.id);
     return draft;
@@ -134,6 +136,12 @@ function EssayWorkspaceContent() {
       toast({ variant: 'destructive', title: 'Couldn’t critique this draft', description: message ?? undefined });
       return;
     }
+    const prior = critiques[0] ?? null;
+    if (d.version >= 2 && prior) {
+      track('essay_critique_rerun', { overall_score: data.critique.overall_score, score_delta: data.critique.overall_score - prior.overall_score, version: d.version });
+    } else {
+      track('essay_critique_run', { overall_score: data.critique.overall_score, version: d.version });
+    }
     setCritiques(prev => (prev.some(c => c.id === data.critique.id) ? prev : [data.critique, ...prev]));
     setViewDraftId(d.id);
     setActiveNote(null);
@@ -149,7 +157,9 @@ function EssayWorkspaceContent() {
     } else {
       const { error } = await supabase.from('essay_story_links').insert({ essay_id: essayId, story_id: storyId, user_id: user.id });
       if (error) return toast({ variant: 'destructive', title: 'Couldn’t update', description: error.message });
-      setStoryUses(prev => [...prev, { story_id: storyId, essay_id: essayId, provider: essay?.scholarships?.provider ?? null }]);
+      const nextUses = [...storyUses, { story_id: storyId, essay_id: essayId, provider: essay?.scholarships?.provider ?? null }];
+      track('story_linked', { overuse_warned: findStoryOveruse(nextUses).some(o => o.story_id === storyId) });
+      setStoryUses(nextUses);
     }
   };
 

@@ -1,10 +1,11 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import { scoreColor } from '@/lib/proClient';
 import { useProAccess } from '@/hooks/useProAccess';
 import { previewSuffix } from '@/lib/preview';
 import { ProTag } from '@/components/ProTag';
+import { track } from '@/lib/analytics';
 import '@/styles/elevaid.css';
 import '@/styles/pro.css';
 
@@ -44,6 +45,12 @@ export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps)
 }
 
 function ProGate() {
+  const fired = useRef(false);
+  useEffect(() => {
+    if (fired.current) return;
+    fired.current = true;
+    track('pro_gate_viewed');
+  }, []);
   const location = useLocation();
   const pv = previewSuffix(location.search);
   return (

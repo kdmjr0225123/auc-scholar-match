@@ -150,3 +150,93 @@ test("fit score weights stated criteria over unmentioned ones", () => {
   const missingUnmentioned = allStrong.map((c) => (c.key === "need" ? { ...c, status: "missing" as const } : c));
   assert.ok(computeFitScore(criteria, missingStated) < computeFitScore(criteria, missingUnmentioned));
 });
+
+// --- Hardened guardrail: widened triggers, colon payloads, student voice ---
+
+test("guardrail removes 'here is a stronger opening' rewrites", () => {
+  const r = enforceNoRewrite(
+    "Here is a stronger opening: I grew up watching my grandmother count every dollar at the kitchen table.",
+    DRAFT,
+  );
+  assert.ok(r.redactions >= 1);
+  assert.ok(!r.text.includes("count every dollar"));
+});
+
+test("guardrail removes 'could read' rewrites", () => {
+  const r = enforceNoRewrite(
+    "Your first line could read: When the lab lights flickered, I knew the experiment had failed.",
+    DRAFT,
+  );
+  assert.ok(r.redactions >= 1);
+  assert.ok(!r.text.includes("lab lights flickered"));
+});
+
+test("guardrail removes bare first-person rewrite sentences", () => {
+  const r = enforceNoRewrite(
+    "I learned resilience the summer my family's store closed and we rebuilt it together.",
+    DRAFT,
+  );
+  assert.equal(r.redactions, 1);
+  assert.ok(!r.text.includes("resilience"));
+});
+
+test("guardrail removes blockquoted and fenced rewrites", () => {
+  const bq = enforceNoRewrite(
+    "Something like this:\n> Every night after school I stood over the stove and cooked for all of us.",
+    DRAFT,
+  );
+  assert.ok(bq.redactions >= 1);
+  assert.ok(!bq.text.includes("stood over the stove"));
+  const fenced = enforceNoRewrite(
+    "```\nEvery night after school I stood over the stove and cooked for all of us.\n```",
+    DRAFT,
+  );
+  assert.ok(fenced.redactions >= 1);
+  assert.ok(!fenced.text.includes("stood over the stove"));
+});
+
+test("guardrail removes the follow-on sentence of a multi-sentence rewrite", () => {
+  const r = enforceNoRewrite(
+    "Try: I spent every evening of junior year cooking dinner for my siblings. I kept cooking while they finished their homework at the table.",
+    DRAFT,
+  );
+  assert.equal(r.redactions, 2);
+  assert.ok(!r.text.includes("homework at the table"));
+});
+
+test("guardrail removes 'for example, write' payloads", () => {
+  const r = enforceNoRewrite(
+    "For example, write about the night you stayed late to finish the prototype for your team.",
+    DRAFT,
+  );
+  assert.ok(r.redactions >= 1);
+  assert.ok(!r.text.includes("prototype"));
+});
+
+test("guardrail keeps quoted anchors and second-person coaching", () => {
+  const anchor = enforceNoRewrite(
+    '"I learned that showing up matters more than having the right words." That is your thesis.',
+    DRAFT,
+  );
+  assert.equal(anchor.redactions, 0);
+  const coaching = enforceNoRewrite(
+    "Your second paragraph buries the strongest detail; consider moving it earlier because readers decide fast.",
+    DRAFT,
+  );
+  assert.equal(coaching.redactions, 0);
+  const question = enforceNoRewrite(
+    "What did you learn the summer your family's store closed?",
+    DRAFT,
+  );
+  assert.equal(question.redactions, 0);
+});
+
+test("guardrail keeps short example phrases and rubric language", () => {
+  const short = enforceNoRewrite('Try: "counting every dollar" as your image.', DRAFT);
+  assert.equal(short.redactions, 0);
+  const rubric = enforceNoRewrite(
+    "Specificity: the draft names concrete details instead of general claims about hard work.",
+    DRAFT,
+  );
+  assert.equal(rubric.redactions, 0);
+});

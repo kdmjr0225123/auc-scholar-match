@@ -3,9 +3,12 @@ import posthog from 'posthog-js';
 // Product analytics (PostHog). Everything here is a no-op until
 // VITE_POSTHOG_KEY is set, so local dev and preview builds send nothing.
 //
-// Privacy rule for callers: never pass email, name, GPA, resume content or
-// any other profile field as an event/person property. The only identifier
-// we send is the Supabase user id; `school` is the only person property.
+// Privacy rule for callers: never pass email, name, GPA, resume/essay/story
+// content or any other profile field as an event/person property. Events
+// are anonymous for everyone except the founding cohort: founding members
+// are identified by Supabase user UUID only, with person properties limited
+// to school, cohort, is_pro and pro_source (disclosed on the invite page
+// and in the Privacy Policy). Sign-out resets identity.
 
 let initialized = false;
 
@@ -53,9 +56,17 @@ export function track(event: string, props?: Record<string, unknown>): void {
   posthog.capture(event, props);
 }
 
-export function identify(userId: string, props?: { school?: string }): void {
+export function identify(
+  userId: string,
+  props?: { school?: string; cohort?: 'founding'; isPro?: boolean; proSource?: string },
+): void {
   if (!initialized) return;
-  posthog.identify(userId, props?.school ? { school: props.school } : undefined);
+  const person: Record<string, unknown> = {};
+  if (props?.school) person.school = props.school;
+  if (props?.cohort) person.cohort = props.cohort;
+  if (props?.isPro !== undefined) person.is_pro = props.isPro;
+  if (props?.proSource) person.pro_source = props.proSource;
+  posthog.identify(userId, Object.keys(person).length ? person : undefined);
 }
 
 export function resetAnalytics(): void {

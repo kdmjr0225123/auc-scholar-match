@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText, PenLine, BookOpen, Plus, Trash2, Loader2, ChevronRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,6 +9,8 @@ import { countWords } from '@/lib/proCoaching';
 import { ProLayout } from '@/components/pro/ProLayout';
 import { previewSuffix } from '@/lib/preview';
 import { formatDate } from '@/lib/dates';
+import { track } from '@/lib/analytics';
+import { useProAccess } from '@/hooks/useProAccess';
 import type { Essay, Scholarship, StudentProfile, StudentStory } from '@/types/database';
 
 interface ScholarshipOption extends Scholarship {
@@ -54,6 +56,13 @@ function ProHubContent() {
   const [params] = useSearchParams();
   const pv = previewSuffix(params.toString());
   const [loading, setLoading] = useState(true);
+  const { isPro } = useProAccess();
+  const hubViewed = useRef(false);
+  useEffect(() => {
+    if (hubViewed.current) return;
+    hubViewed.current = true;
+    track('pro_hub_viewed', { is_pro: isPro });
+  }, [isPro]);
   const [options, setOptions] = useState<ScholarshipOption[]>([]);
   const [essays, setEssays] = useState<(Essay & { scholarship_name: string | null })[]>([]);
   const [stories, setStories] = useState<StudentStory[]>([]);
@@ -229,6 +238,7 @@ function ProHubContent() {
       toast({ variant: 'destructive', title: 'Couldn’t create essay', description: error.message });
       return;
     }
+    track('essay_created', { has_scholarship: !!newEssayFor });
     navigate(`/pro/essays/${data.id}${pv}`);
   };
 
@@ -245,6 +255,7 @@ function ProHubContent() {
       toast({ variant: 'destructive', title: 'Couldn’t save story', description: error.message });
       return;
     }
+    track('story_created');
     setStories(prev => [data as StudentStory, ...prev]);
     setStoryTitle('');
     setStorySummary('');

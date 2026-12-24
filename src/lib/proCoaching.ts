@@ -46,7 +46,10 @@ function normalizeForMatch(text: string): string {
 // Pro critiques, it never rewrites. The model is told so, but this is the
 // enforcement: any quoted text in a note that is NOT the student's own words
 // and is longer than a short example phrase gets removed before it is stored
-// or shown. Same for "Try: ..." / "Rewrite it as ..." style suggestions.
+// or shown. Same for "Try: ..." / "Rewrite it as ..." style suggestions,
+// colon-introduced payloads, fenced/blockquoted passages, and bare
+// first-person narrative sentences that are not in the draft (coaching
+// talks to the student; a rewrite talks as the student).
 
 export const EXAMPLE_PHRASE_MAX_WORDS = 8;
 export const REDACTION_TEXT = "[example removed: say this in your own words]";
@@ -57,8 +60,24 @@ export interface GuardrailResult {
 }
 
 const QUOTE_PATTERN = /"([^"]+)"|\u201C([^\u201D]+)\u201D/g;
+// Widened suggestion triggers: colon-introduced payloads, read/sound forms,
+// "here is a stronger opening", "for example, write ...". False positives
+// (a redacted coaching sentence) are cheaper than false negatives (a passed
+// rewrite breaks the "your words" promise), so this errs wide.
 const SUGGESTION_PATTERN =
-  /\b(?:try(?: writing| saying)?|instead,? (?:write|say)|rewrite (?:it|this) as|you could (?:write|say)|consider (?:writing|saying)|change (?:it|this) to|replace (?:it|this) with)\s*:?\s+(.+)$/i;
+  /\b(?:try(?: writing| saying)?|instead,? (?:write|say)|rewrite (?:it|this)(?: as)?|you could (?:write|say)|consider (?:writing|saying)|change (?:it|this) to|replace (?:it|this) with|here(?:'s|\u2019s| is) (?:a|an|one|how)|(?:could|should|might) (?:read|sound|say|open|start|begin)(?: like)?|(?:a|one) (?:stronger|better|tighter) (?:version|opening|line|sentence)(?: would be| is)?|for example,? (?:write|say))(?:\s*:\s*|\s+)(.+)$/i;
+// Coaching talks TO the student (second person, questions); a rewrite talks
+// AS the student (first-person narrative). That split is the highest-signal
+// heuristic for a bare rewrite sentence with no trigger phrase at all.
+const COACHING_MARKERS = /\b(you|your|yours|consider|try|notice|ask|because)\b/i;
+
+function looksLikeStudentVoice(sentence: string, maxWords: number): boolean {
+  const s = sentence.trim();
+  if (s.endsWith("?")) return false; // questions coach
+  if (countWords(s) <= maxWords) return false;
+  if (COACHING_MARKERS.test(s)) return false; // talking to the student
+  return /\bI\b/.test(s) || /^(my|we|our)\b/i.test(s); // talking as the student
+}
 
 export function enforceNoRewrite(text: string, studentDraft: string, maxWords: number = EXAMPLE_PHRASE_MAX_WORDS): GuardrailResult {
   if (!text) return { text: "", redactions: 0 };
@@ -66,8 +85,20 @@ export function enforceNoRewrite(text: string, studentDraft: string, maxWords: n
   let redactions = 0;
 
   const isStudentWords = (fragment: string) => {
-    const n = normalizeForMatch(fragment);
+    const n = normalizeForMatch(fragment)
+      .replace(/^["\u201C]|["\u201D]$/g, "")
+      .replace(/[.!?]+$/, "")
+      .trim();
     return n.length > 0 && draftNorm.includes(n);
+  };
+  // A sentence anchored on a quote of the student's own words is critique
+  // about that quote, not a rewrite, even if it is first-person.
+  const hasStudentAnchor = (sentence: string) => {
+    for (const m of sentence.matchAll(QUOTE_PATTERN)) {
+      const inner = (m[1] ?? m[2] ?? "").trim();
+      if (inner && isStudentWords(inner)) return true;
+    }
+    return false;
   };
 
   let out = text.replace(QUOTE_PATTERN, (whole, a: string | undefined, b: string | undefined) => {
@@ -77,19 +108,76 @@ export function enforceNoRewrite(text: string, studentDraft: string, maxWords: n
     return REDACTION_TEXT;
   });
 
-  // Unquoted suggestions: "Try: I learned that ...". Check each sentence.
-  const sentences = out.split(/(?<=[.!?])\s+/);
-  out = sentences
-    .map((sentence) => {
-      const m = SUGGESTION_PATTERN.exec(sentence);
-      if (!m) return sentence;
+  // Fenced blocks and blockquotes are how a model hands over a finished
+  // passage; redact the whole block unless it is the student's own words.
+  out = out.replace(/```[^\n]*\n([\s\S]*?)```/g, (whole, body: string) => {
+    if (countWords(body) <= maxWords || isStudentWords(body.trim())) return whole;
+    redactions++;
+    return REDACTION_TEXT;
+  });
+
+  const redactSentence = (sentence: string, prevEndedWithColon: boolean): string => {
+    if (!sentence.trim() || sentence.includes(REDACTION_TEXT)) return sentence;
+    if (hasStudentAnchor(sentence) || isStudentWords(sentence)) return sentence;
+
+    const m = SUGGESTION_PATTERN.exec(sentence);
+    if (m) {
       const suggestion = m[1].replace(/[.!?]+$/, "").trim();
-      if (suggestion.includes(REDACTION_TEXT)) return sentence;
-      if (countWords(suggestion) <= maxWords || isStudentWords(suggestion)) return sentence;
+      if (countWords(suggestion) > maxWords && !isStudentWords(suggestion)) {
+        redactions++;
+        return sentence.slice(0, m.index).trimEnd() + (m.index > 0 ? " " : "") + REDACTION_TEXT;
+      }
+      return sentence;
+    }
+
+    // Colon payload: "A stronger opening: <full declarative sentence>".
+    const colon = /^([^:]{1,80}):\s+(.+)$/.exec(sentence.trim());
+    if (colon && /\b(opening|line|sentence|version|example|this|following)\b/i.test(colon[1])) {
+      const payload = colon[2].replace(/[.!?]+$/, "").trim();
+      if (!payload.endsWith("?") && countWords(payload) > maxWords && !isStudentWords(payload)) {
+        redactions++;
+        return `${colon[1]}: ${REDACTION_TEXT}`;
+      }
+    }
+
+    // A declarative sentence following a colon lead-in, or a bare
+    // first-person narrative sentence, is a supplied rewrite.
+    const bare = sentence.trim().replace(/^(?:[-*\u2022]|\d+[.)])\s+/, "");
+    const colonFollowOn =
+      prevEndedWithColon && !bare.endsWith("?") && countWords(bare) > maxWords;
+    if (colonFollowOn || looksLikeStudentVoice(bare, maxWords)) {
       redactions++;
-      return sentence.slice(0, m.index).trimEnd() + (m.index > 0 ? " " : "") + REDACTION_TEXT;
+      const marker = /^(\s*(?:[-*\u2022]|\d+[.)])\s+)/.exec(sentence)?.[1] ?? "";
+      return marker + REDACTION_TEXT;
+    }
+    return sentence;
+  };
+
+  // Per line so list items and blockquotes are judged individually and
+  // line structure survives; sentences within a line are judged in order
+  // so a trigger sentence's follow-on rewrite is caught too.
+  let prevLineEndedWithColon = false;
+  out = out
+    .split("\n")
+    .map((line) => {
+      const quote = /^\s*>\s?(.*)$/.exec(line);
+      if (quote) {
+        prevLineEndedWithColon = false;
+        if (countWords(quote[1]) <= maxWords || isStudentWords(quote[1].trim()) || quote[1].includes(REDACTION_TEXT)) return line;
+        redactions++;
+        return REDACTION_TEXT;
+      }
+      let prevEndedWithColon = prevLineEndedWithColon;
+      const sentences = line.split(/(?<=[.!?])\s+/);
+      const done = sentences.map((sentence) => {
+        const result = redactSentence(sentence, prevEndedWithColon);
+        prevEndedWithColon = sentence.trimEnd().endsWith(":");
+        return result;
+      });
+      prevLineEndedWithColon = line.trimEnd().endsWith(":");
+      return done.join(" ");
     })
-    .join(" ");
+    .join("\n");
 
   return { text: out, redactions };
 }
