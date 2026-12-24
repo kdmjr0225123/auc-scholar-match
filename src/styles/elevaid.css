@@ -454,22 +454,32 @@ button:focus-visible {
 .ev-hero-proof { font-size: 0.75rem; color: var(--ev-text-faint); margin-top: 1rem; font-variant-numeric: tabular-nums; }
 .ev-btn-lg { padding: 0.9rem 1.75rem; font-size: 0.9375rem; min-height: 48px; }
 
-/* School spines: flat navy bands, gold mark only — flat fills only. */
-.ev-spines { display: flex; height: 168px; border: 1px solid var(--ev-border); border-radius: var(--ev-radius-lg); overflow: hidden; }
+/* School spines: flat navy bands; school color is an accent only
+   (top rule + initials, AA-checked light variants from schoolTheme),
+   navy/gold system dominant. No fills, no logos. */
+.ev-spines { display: flex; height: 196px; border: 1px solid var(--ev-border); border-radius: var(--ev-radius-lg); overflow: hidden; }
 @media (min-width: 900px) { .ev-spines { height: 400px; } }
 .ev-spine {
+  --ev-spine-accent: var(--ev-gold);
   flex: 1; display: flex; flex-direction: column; align-items: center;
-  justify-content: flex-end; padding: 1rem 0.4rem 1.25rem; text-align: center;
+  justify-content: flex-end; padding: 1rem 0.5rem 1.25rem; text-align: center;
   background: var(--ev-surface);
+  border-top: 3px solid color-mix(in srgb, var(--ev-spine-accent) 45%, transparent);
 }
 .ev-spine + .ev-spine { border-left: 1px solid var(--ev-border); }
-.ev-spine-mark { font-family: var(--ev-font-display); font-weight: 700; font-size: 1.5rem; color: var(--ev-gold); line-height: 1; }
-.ev-spine-rule { width: 20px; height: 1.5px; background: var(--ev-border-strong); margin: 0.55rem 0 0.5rem; }
-.ev-spine-label { font-weight: 600; font-size: 0.75rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ev-text-muted); line-height: 1.35; }
+.ev-spine-index { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.14em; color: var(--ev-text-faint); margin-bottom: auto; font-variant-numeric: tabular-nums; }
+.ev-spine-mark { font-family: var(--ev-font-display); font-weight: 700; font-size: 1.75rem; color: var(--ev-spine-accent); line-height: 1; letter-spacing: 0.01em; }
+.ev-spine-rule { width: 24px; height: 2px; background: var(--ev-spine-accent); opacity: 0.65; margin: 0.65rem 0 0.55rem; }
+.ev-spine-label { font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ev-text-muted); line-height: 1.35; }
+.ev-spine-cue { display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.7rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; color: var(--ev-text-faint); }
 a.ev-spine { text-decoration: none; color: inherit; }
-a.ev-spine:hover .ev-spine-label { color: #fff; }
-.ev-spine-active .ev-spine-mark { background: var(--ev-gold); color: var(--ev-navy-deep); padding: 0.2rem 0.45rem; border-radius: var(--ev-radius-sm, 6px); }
+a.ev-spine:hover, a.ev-spine:focus-visible { background: var(--ev-navy); border-top-color: var(--ev-spine-accent); }
+a.ev-spine:hover .ev-spine-label, a.ev-spine:focus-visible .ev-spine-label { color: #fff; }
+a.ev-spine:hover .ev-spine-cue, a.ev-spine:focus-visible .ev-spine-cue { color: var(--ev-gold); }
+a.ev-spine:focus-visible { outline: 2px solid var(--ev-gold); outline-offset: -2px; }
+.ev-spine-active { border-top-color: var(--ev-gold); background: var(--ev-navy); }
 .ev-spine-active .ev-spine-label { color: #fff; }
+.ev-spine-active .ev-spine-cue { color: var(--ev-gold); }
 
 .ev-preview-wrap { background: var(--ev-bg-light); padding: 3rem 1.5rem 0; }
 .ev-preview-label { text-align: center; font-size: 0.75rem; color: var(--ev-ink-faint); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 1.25rem; }
@@ -491,6 +501,9 @@ a.ev-spine:hover .ev-spine-label { color: #fff; }
 .ev-stat-list-row { display: flex; align-items: baseline; gap: 0.6rem; }
 .ev-stat-list-n { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: var(--ev-ink); min-width: 3ch; font-variant-numeric: tabular-nums; }
 .ev-stat-list-l { font-size: 0.75rem; color: var(--ev-ink-faint); }
+.ev-stat-skeleton { display: inline-block; vertical-align: baseline; }
+.ev-stat-skeleton-hero { width: 7ch; height: 0.85em; }
+.ev-stat-skeleton-list { width: 3ch; height: 0.85em; }
 
 .ev-section { padding: 5rem 1.5rem; }
 .ev-how-head { margin: 0 0 3rem; max-width: 520px; }
