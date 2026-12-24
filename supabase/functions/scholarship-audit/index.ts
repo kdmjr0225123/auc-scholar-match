@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
+import { classifyAward, AWARD_PROMPT, type AwardClassification } from "../_shared/ingest-award.ts";
 import { testCoverage, isDuplicateScholarship } from "../_shared/pipeline-gates.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
@@ -14,7 +15,6 @@ const HBCU_SCHOOLS = ["morehouse", "spelman", "clark_atlanta", "morris_brown"];
 const MIN_RUNWAY_DAYS = 7; // new listings need at least a week of runway to be worth promoting
 const HOLD_EXPIRY_DAYS = 14; // held rows nobody could resolve in this long are expired
 const MIN_DESC_LEN = 40;
-const MAX_AWARD = 500_000;
 const FETCH_TIMEOUT = 12000;
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
 const GROQ_MODEL = "openai/gpt-oss-120b";
@@ -127,14 +127,6 @@ function testDeadlineLive(deadline: string | null): CriterionResult {
   const endOfDeadlineDay = d.getTime() + 86_400_000;
   if (Date.now() > endOfDeadlineDay) return fail(`Deadline has passed (${deadline})`);
   return pass(`Deadline not yet passed: ${deadline}`);
-}
-
-function testAwardAmount(amount: number | string | null): CriterionResult {
-  if (amount === null || amount === undefined || amount === "") return hold("Missing award amount -- add it in the review queue");
-  const n = typeof amount === "string" ? parseFloat(amount.replace(/[^0-9.]/g, "")) : amount;
-  if (isNaN(n) || n <= 0) return hold(`Award amount is not a real number (${amount})`);
-  if (n > MAX_AWARD) return fail(`Award amount suspiciously large ($${n.toLocaleString()})`);
-  return pass(`Award amount valid: $${n.toLocaleString()}`);
 }
 
 function testDescription(desc: string | null): CriterionResult {
@@ -298,6 +290,7 @@ type AiVerdict = {
   red_flags: string[];
   summary: string;
   eligibility?: unknown;
+  award?: unknown;
 };
 
 const AI_SYSTEM_PROMPT = `You verify scholarship listings for Elevaid before they are shown to students.
@@ -314,7 +307,8 @@ Return JSON with exactly these keys:
 - "auc_eligible": "yes", "no" or "unclear" -- can a student at Morehouse/Spelman/Clark Atlanta apply? "no" if restricted to TMCF member schools, to named schools that are not these, or to residents of a US state other than Georgia.
 - "red_flags": array of short strings (fees to apply, requests for bank/SSN info, run-a-command instructions, mismatched sponsor, etc.). Empty array if none.
 - "summary": one sentence.
-${ELIGIBILITY_PROMPT}`;
+${ELIGIBILITY_PROMPT}
+${AWARD_PROMPT}`;
 
 async function aiReview(row: { name: string; provider: string; amount: unknown; deadline: unknown; description: string }, url: string, pageText: string): Promise<{ result: CriterionResult; verdict: AiVerdict | null }> {
   if (!GROQ_API_KEY) return { result: hold("AI run-through unavailable (GROQ_API_KEY not set) -- not promoted"), verdict: null };
@@ -423,6 +417,7 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
   const url = (s.application_url ?? s.source_url) as string | null;
   const { tests: link, pageText } = await testLink(url);
   let eligibility: IngestClassification | null = null;
+  let award: AwardClassification | null = null;
   const name = ((s.name ?? s.title) as string | null) ?? "";
   const provider = (s.provider as string) ?? "";
   const description = (s.description as string) ?? "";
@@ -431,7 +426,6 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
     name: testName(name),
     provider: testProvider(provider),
     deadline: testDeadline(s.deadline as string | null),
-    award_amount: testAwardAmount(s.award_amount as string | null),
     description: testDescription(description),
     eligibility: testEligibility(text),
     lead_gen: testLeadGen(name, provider, hostOf(url)),
@@ -453,17 +447,26 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
         criteria.eligibility_classified = eligibility.holdReasons.length
           ? hold(`Eligibility not classified: ${eligibility.holdReasons.join("; ")}`)
           : pass(`Eligibility classified: ${eligibility.summary}`);
+        // Classify what the money is. Unclassifiable terms hold the row
+        // rather than promoting semantics we would have to guess --
+        // guessed dollars end up in the public headline total.
+        award = classifyAward(verdict?.award, s.award_amount);
+        criteria.award_classified = award.rejectReason
+          ? fail(`Award classified: ${award.rejectReason}`)
+          : award.holdReasons.length
+            ? hold(`Award not classified: ${award.holdReasons.join("; ")}`)
+            : pass(`Award classified: ${award.summary}`);
       }
     }
   }
-  return { url, name, criteria, eligibility, ...summarize(criteria) };
+  return { url, name, criteria, eligibility, award, ...summarize(criteria) };
 }
 
 async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], synthetic: Record<string, unknown>[], supabase: ReturnType<typeof createClient>) {
-  const { url, name, criteria, eligibility, passed, hardFail, failures } = await evaluateStaged(s, students, synthetic);
+  const { url, name, criteria, eligibility, award, passed, hardFail, failures } = await evaluateStaged(s, students, synthetic);
   const now = new Date().toISOString();
 
-  if (passed && criteria.ai_run_through?.pass === true && eligibility && eligibility.holdReasons.length === 0) {
+  if (passed && criteria.ai_run_through?.pass === true && eligibility && eligibility.holdReasons.length === 0 && award?.columns && award.holdReasons.length === 0 && !award.rejectReason) {
     // Dedupe: the same award staged twice (different source URLs) must not
     // promote twice and double-count in the listed total. Normalized
     // name+provider identity, checked against active rows; a partial
@@ -473,13 +476,15 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
       await supabase.from("scholarship_staging").update({ status: "rejected", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `duplicate: an active scholarship with this name and provider already exists (${name} / ${s.provider})` }).eq("id", s.id);
       return { outcome: "rejected" as const, criteria };
     }
-    const awardRaw = s.award_amount as string | null;
-    const awardNum = awardRaw ? parseFloat(String(awardRaw).replace(/[^0-9.]/g, "")) : null;
     const { data: promoted, error } = await supabase.from("scholarships").insert({
       name,
       provider: s.provider as string,
       description: s.description as string,
-      award_amount: awardNum,
+      // Display/max compat column; semantics columns carry the truth.
+      award_amount: award.columns.amount_max ?? award.columns.amount_min,
+      ...award.columns,
+      award_classified_at: now,
+      award_classification_source: "ai_run_through",
       deadline: s.deadline as string,
       application_url: url,
       min_gpa: eligibility.rules.min_gpa,
@@ -558,8 +563,8 @@ serve(async (req) => {
     const cases = Array.isArray(body.cases) ? body.cases as Record<string, unknown>[] : [];
     const results = await runPool(cases, async (c) => {
       const r = await evaluateStaged(c, allStudents, syntheticProfiles);
-      const wouldPromote = r.passed && r.criteria.ai_run_through?.pass === true && !!r.eligibility && r.eligibility.holdReasons.length === 0;
-      return { name: r.name, url: r.url, outcome: wouldPromote ? "promote" : r.hardFail ? "reject" : "hold", failures: r.failures, ai: r.criteria.ai_run_through?.reason ?? null, eligibility: r.eligibility };
+      const wouldPromote = r.passed && r.criteria.ai_run_through?.pass === true && !!r.eligibility && r.eligibility.holdReasons.length === 0 && !!r.award?.columns && r.award.holdReasons.length === 0 && !r.award.rejectReason;
+      return { name: r.name, url: r.url, outcome: wouldPromote ? "promote" : r.hardFail ? "reject" : "hold", failures: r.failures, ai: r.criteria.ai_run_through?.reason ?? null, eligibility: r.eligibility, award: r.award };
     });
     return new Response(JSON.stringify({ dry_run: true, results }), { status: 200, headers: { "Content-Type": "application/json" } });
   }
