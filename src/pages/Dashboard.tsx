@@ -9,6 +9,7 @@ import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronR
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO, isValid } from 'date-fns';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
+import { awardPerYearValue, awardPeriodLabel } from '@/lib/awardValue';
 import { formatDeadline } from '@/lib/dates';
 import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
@@ -73,6 +74,14 @@ const formatSchool = (school: School): string => ({
   morris_brown: 'Morris Brown',
 }[school] || school);
 
+// Soonest deadline first, nulls last — sort tie-break after fit.
+const deadlineAsc = (a: { deadline?: string | null }, b: { deadline?: string | null }): number => {
+  if (!a.deadline && !b.deadline) return 0;
+  if (!a.deadline) return 1;
+  if (!b.deadline) return -1;
+  return a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0;
+};
+
 export default function Dashboard() {
   const { user, signOut, isOwner, userRole } = useAuth();
   const navigate = useNavigate();
@@ -104,7 +113,9 @@ export default function Dashboard() {
   // Eligible on paper but depends on something we can't verify (disability,
   // income, LGBTQ+...). Shown separately and never counted in the $ total.
   const mayMatches = matched.filter(m => !appliedIds.has(m.id) && m.mayQualify);
-  const totalAvailable = openMatches.reduce((s, m) => s + (m.award_amount || 0), 0);
+  // Personal total: per-year normalized where classified, raw award_amount
+  // as fallback for unclassified matches (public totals count classified only).
+  const totalAvailable = openMatches.reduce((s, m) => s + (awardPerYearValue(m) ?? m.award_amount ?? 0), 0);
 
   useEffect(() => {
     if (user) loadData();
@@ -216,7 +227,7 @@ export default function Dashboard() {
       } as MatchedScholarship;
     })
     .filter((s): s is MatchedScholarship => s !== null)
-    .sort((a, b) => b.matchPercentage - a.matchPercentage || Number(b.award_amount ?? 0) - Number(a.award_amount ?? 0));
+    .sort((a, b) => b.matchPercentage - a.matchPercentage || deadlineAsc(a, b) || Number(b.award_amount ?? 0) - Number(a.award_amount ?? 0));
   };
 
   const handleMarkApplied = async (scholarship: MatchedScholarship) => {
@@ -334,12 +345,13 @@ export default function Dashboard() {
       >
         <div className="dc-top">
           <div className="dc-name">{s.name}</div>
-          <div className="dc-amt">${s.award_amount?.toLocaleString()}</div>
+          <div className="dc-amt">${s.award_amount?.toLocaleString()}{awardPeriodLabel(s)}</div>
         </div>
         <div className="dc-provider">{s.provider}</div>
-        {s.labels.length > 0 && (
+        {(s.labels.length > 0 || s.service_obligation) && (
           <div className="dc-labels">
             {s.labels.map(l => <span key={l} className="dc-label">{l}</span>)}
+            {s.service_obligation && <span className="dc-label">Service commitment after graduation</span>}
           </div>
         )}
         {applyType === 'direct_form' ? (
@@ -586,9 +598,9 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <div className="reveal-amount">${totalAvailable.toLocaleString()}</div>
+            <div className="reveal-amount">${Math.round(totalAvailable).toLocaleString()}</div>
             <div className="reveal-sub">
-              Open to you as a {profile && formatSchool(profile.school)} {profile?.major} student right now.
+              Open to you as a {profile && formatSchool(profile.school)} {profile?.major} student right now, per year where known.
             </div>
             <div className="reveal-stats">
               <div>
@@ -693,7 +705,7 @@ export default function Dashboard() {
                     </div>
                     <div className="dc-provider">{a.scholarship.provider}</div>
                     <div className="dc-trust">
-                      <div className="dc-trust-line" style={{ fontWeight: 700, color: 'var(--ev-gold-600)' }}>${a.scholarship.award_amount?.toLocaleString()}</div>
+                      <div className="dc-trust-line" style={{ fontWeight: 700, color: 'var(--ev-gold-600)' }}>${a.scholarship.award_amount?.toLocaleString()}{awardPeriodLabel(a.scholarship)}</div>
                       <div className="dc-trust-line"><Calendar size={12} /> {formatDue(a.scholarship.deadline)}</div>
                       <div className="dc-trust-line"><CheckCircle2 size={12} /> Applied {formatShortDate(parseDate(a.appliedAt) ?? new Date(a.appliedAt))}</div>
                     </div>

@@ -54,6 +54,20 @@ test("grad-bound forces seniors", () => {
   assert.equal(c.allowed_class_years, "senior");
 });
 
+test("enrollment: ambiguous 'graduate' fails closed to grad_enrolled, never grad_bound", () => {
+  for (const lvl of ["graduate", "grad", "doctoral", "grad_enrolled"]) {
+    const c = classifyEligibility({ ...base, enrollment_level: lvl });
+    assert.equal(c.rules.enrollment_level, "grad_enrolled", lvl);
+    assert.notEqual(c.allowed_class_years, "senior", lvl);
+    assert.match(c.summary, /grad-enrolled/);
+  }
+  const prof = classifyEligibility({ ...base, enrollment_level: "professional" });
+  assert.equal(prof.rules.enrollment_level, "professional");
+  assert.match(prof.summary, /professional-program/);
+  // Explicit grad_bound is preserved (seniors heading to grad school).
+  assert.equal(classifyEligibility({ ...base, enrollment_level: "grad_bound" }).rules.enrollment_level, "grad_bound");
+});
+
 test("GPA: stricter wins, out-of-range holds", () => {
   assert.equal(classifyEligibility({ ...base, min_gpa: 3.0 }, { min_gpa: 2.5 }).rules.min_gpa, 3.0);
   assert.equal(classifyEligibility({ ...base, min_gpa: null }, { min_gpa: "3.2" }).rules.min_gpa, 3.2);

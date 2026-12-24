@@ -5,6 +5,7 @@ import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import MatchPreview from '@/components/MatchPreview';
+import { awardPeriodLabel } from '@/lib/awardValue';
 import {
   GraduationCap,
   ClipboardList,
@@ -28,6 +29,8 @@ const STEPS = [
 interface PreviewScholarship {
   name: string;
   award_amount: number;
+  award_period: string | null;
+  service_obligation: boolean | null;
   min_gpa: number | null;
   deadline: string | null;
   link_checked_at: string | null;
@@ -35,37 +38,53 @@ interface PreviewScholarship {
 
 export default function Landing() {
   const navigate = useNavigate();
-  const [stats, setStats] = useState<{ scholarships: number; totalMatched: number; students: number } | null>(null);
+  const [stats, setStats] = useState<{ scholarships: number; activeScholarships: number; totalMatched: number; students: number } | null>(null);
   const [preview, setPreview] = useState<PreviewScholarship[]>([]);
   useEffect(() => {
     const fetchData = async () => {
-      const [{ data: schData }, { count: studentCount }, { data: previewData }] = await Promise.all([
-        supabase.from('scholarships').select('award_amount').eq('is_active', true),
+      // Headline comes from headline_stats(): classified, student-recipient,
+      // undergrad-eligible awards only, normalized to per-year value.
+      // Unclassified rows never count toward the public total.
+      // headline_stats isn't in the generated types yet.
+      const today = new Date().toISOString().slice(0, 10);
+      const [{ data: headline }, { count: studentCount }, { data: previewData }] = await Promise.all([
+        (supabase as any).rpc('headline_stats'),
         supabase.from('student_profiles').select('id', { count: 'exact', head: true }),
-        supabase
+        (supabase as any)
           .from('scholarships')
-          .select('name, award_amount, deadline, link_checked_at, eligibility_rules(min_gpa)')
+          .select('name, award_amount, award_period, amount_min, recipient_type, service_obligation, deadline, link_checked_at, eligibility_rules(min_gpa, enrollment_level)')
           .eq('is_active', true)
-          .order('award_amount', { ascending: false })
-          .limit(2),
+          .in('recipient_type', ['student', 'both'])
+          .neq('award_period', 'unknown')
+          .or(`deadline.is.null,deadline.gte.${today}`)
+          .order('deadline', { ascending: true, nullsFirst: false })
+          .limit(10),
       ]);
-      if (schData) {
-        const total = schData.reduce((s: number, r: any) => s + (r.award_amount || 0), 0);
+      if (headline) {
         setStats(prev => ({
-          scholarships: schData.length,
-          totalMatched: total,
+          scholarships: headline.classified_count,
+          activeScholarships: headline.active_count ?? headline.classified_count,
+          totalMatched: headline.total_per_year,
           students: studentCount ?? prev?.students ?? 0,
         }));
       }
       if (previewData) {
         setPreview(
-          previewData.map((s: any) => ({
-            name: s.name,
-            award_amount: s.award_amount,
-            min_gpa: s.eligibility_rules?.[0]?.min_gpa ?? s.eligibility_rules?.min_gpa ?? null,
-            deadline: s.deadline ?? null,
-            link_checked_at: s.link_checked_at ?? null,
-          }))
+          previewData
+            .filter((s: any) => {
+              const lvl = s.eligibility_rules?.[0]?.enrollment_level ?? s.eligibility_rules?.enrollment_level;
+              return lvl !== 'grad_enrolled' && lvl !== 'professional';
+            })
+            .slice(0, 2)
+            .map((s: any) => ({
+              name: s.name,
+              award_amount: s.award_amount,
+              award_period: s.award_period ?? null,
+              service_obligation: s.service_obligation ?? null,
+              min_gpa: s.eligibility_rules?.[0]?.min_gpa ?? s.eligibility_rules?.min_gpa ?? null,
+              deadline: s.deadline ?? null,
+              link_checked_at: s.link_checked_at ?? null,
+            }))
         );
       }
     };
@@ -106,7 +125,7 @@ export default function Landing() {
               </div>
               <div className="ev-hero-proof">
                 {stats && stats.totalMatched > 0
-                  ? `$${stats.totalMatched.toLocaleString()}+ matched across ${stats.scholarships} active scholarships · Free always for students`
+                  ? `$${Math.round(stats.totalMatched).toLocaleString()} in verified student awards open now across ${stats.scholarships} scholarships · Free always for students`
                   : 'Free always for AUC students · matches in ~2 minutes'}
               </div>
             </div>
@@ -133,17 +152,18 @@ export default function Landing() {
                 <div className="ev-card-dark ev-preview-card" key={s.name}>
                   <div className="ev-preview-name">{s.name}</div>
                   <div className="ev-preview-row">
-                    <span className="ev-preview-amt">${s.award_amount.toLocaleString()}</span>
+                    <span className="ev-preview-amt">${s.award_amount.toLocaleString()}{awardPeriodLabel(s)}</span>
                     <span className="ev-badge ev-badge-success">Live</span>
                   </div>
                   <div className="ev-preview-reason">
                     <CheckCircle2 size={12} />
                     {s.min_gpa ? `GPA ≥ ${Number(s.min_gpa).toFixed(1)} required` : 'Open to all AUC schools and majors'}
                   </div>
-                  {(s.deadline || s.link_checked_at) && (
+                  {(s.deadline || s.link_checked_at || s.service_obligation) && (
                     <div className="ev-preview-trust">
                       {s.deadline ? `Due ${formatDeadline(s.deadline)}` : 'No deadline listed'}
                       {s.link_checked_at ? ` · Link checked ${formatDate(s.link_checked_at, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
+                      {s.service_obligation ? ' · Service commitment after graduation' : ''}
                     </div>
                   )}
                 </div>
@@ -155,12 +175,12 @@ export default function Landing() {
         <div className="ev-stats-wrap">
           <div className="ev-stats-inner">
             <div>
-              <div className="ev-stat-hero-n">{stats ? `$${stats.totalMatched.toLocaleString()}+` : '—'}</div>
-              <div className="ev-stat-hero-l">Currently matched and waiting to be claimed</div>
+              <div className="ev-stat-hero-n">{stats ? `$${Math.round(stats.totalMatched).toLocaleString()}` : '—'}</div>
+              <div className="ev-stat-hero-l">Verified student awards open now, per year</div>
               <div className="ev-stat-note">Even a $500 award is worth applying for — borrowed instead, that $500 costs far more than $500 by the time the loan is repaid.</div>
             </div>
             <div className="ev-stat-list">
-              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats ? stats.scholarships : '—'}</span><span className="ev-stat-list-l">Active scholarships</span></div>
+              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats ? stats.activeScholarships : '—'}</span><span className="ev-stat-list-l">Active scholarships</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">2 min</span><span className="ev-stat-list-l">To see your matches</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">Free</span><span className="ev-stat-list-l">Always, for students</span></div>
             </div>

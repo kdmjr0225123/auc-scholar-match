@@ -55,6 +55,17 @@ export interface Scholarship {
   link_status: LinkStatus | null;
   link_checked_at: string | null;
   quarantine_reason: string | null;
+  // Award semantics (credibility migration): what award_amount means.
+  // award_period 'unknown' / recipient_type 'unknown' = unclassified,
+  // excluded from public totals until reviewed.
+  award_period?: string | null;
+  renewable?: boolean | null;
+  renewable_years?: number | null;
+  amount_min?: number | null;
+  amount_max?: number | null;
+  recipient_type?: string | null;
+  service_obligation?: boolean | null;
+  service_obligation_note?: string | null;
 }
 
 export interface EligibilityRule {
@@ -67,6 +78,11 @@ export interface EligibilityRule {
   graduation_year_min: number | null;
   graduation_year_max: number | null;
   keywords: string[];
+  gender?: string | null;
+  fields?: string[] | null;
+  enrollment_level?: string | null;
+  identity?: string[] | null;
+  requires_nomination?: boolean | null;
   created_at: string;
   updated_at: string;
 }

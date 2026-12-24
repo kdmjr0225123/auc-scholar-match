@@ -76,6 +76,16 @@ test("grad-school awards: seniors only, labeled", () => {
   assert.ok(sr.labels.includes("For grad school"));
 });
 
+test("already-in-grad-school awards never match undergrads", () => {
+  const ge = { ...open, enrollment_level: "grad_enrolled" };
+  const sr = checkEligibility({ graduation_year: 2027 }, ge, {}, NOV);
+  assert.equal(sr.eligible, false);
+  assert.ok(sr.fail.includes("For students already in graduate school"));
+  const prof = { ...open, enrollment_level: "professional" };
+  assert.equal(checkEligibility({ graduation_year: 2030 }, prof, {}, NOV).eligible, false);
+  assert.equal(checkEligibility({ graduation_year: 2027 }, prof, {}, NOV).eligible, false);
+});
+
 test("identity: AUC-wide criteria pass silently; uncheckable ones go to 'may qualify' and out of the total", () => {
   const black = checkEligibility({}, { ...open, identity: ["black"] });
   assert.equal(black.mayQualify, false);

@@ -68,6 +68,21 @@ test("parseMatchPreview caps examples at three and drops malformed rows", () => 
   assert.equal(r?.mayQualifyCount, 0);
 });
 
+test("parseMatchPreview reads example amounts from award_amount, not amount", () => {
+  const r = parseMatchPreview({
+    match_count: 2,
+    total_amount: 5000,
+    may_qualify_count: 0,
+    examples: [
+      { name: "Current Shape", award_amount: 5000, deadline: "2027-01-15" },
+      { name: "Old Shape", amount: 9999, deadline: null },
+    ],
+  });
+  assert.deepEqual(r?.examples, [
+    { name: "Current Shape", award_amount: 5000, deadline: "2027-01-15" },
+  ]);
+});
+
 test("parseMatchPreview rejects malformed payloads", () => {
   assert.equal(parseMatchPreview(null), null);
   assert.equal(parseMatchPreview("nope"), null);
