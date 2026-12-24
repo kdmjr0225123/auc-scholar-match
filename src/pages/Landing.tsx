@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import '@/styles/elevaid.css';
@@ -9,6 +9,15 @@ import { ProTag } from '@/components/ProTag';
 import { SCHOOL_PAGES, type SchoolPage } from '@/lib/schoolPages';
 import { usePageMeta } from '@/lib/usePageMeta';
 import { awardPeriodLabel } from '@/lib/awardValue';
+import {
+  heroProof,
+  statHeroValue,
+  statHeroLabel,
+  activeListingsValue,
+  activeListingsLabel,
+  shouldShowExamples,
+  type HeadlineStats,
+} from '@/lib/headlineStats';
 import {
   GraduationCap,
   ClipboardList,
@@ -53,7 +62,8 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
     schoolPage?.description ?? DEFAULT_DESCRIPTION,
     schoolPage ? `/${schoolPage.slug}` : '/',
   );
-  const [stats, setStats] = useState<{ scholarships: number; activeScholarships: number; totalMatched: number; students: number } | null>(null);
+  const [stats, setStats] = useState<HeadlineStats | null>(null);
+  const [statsTimedOut, setStatsTimedOut] = useState(false);
   const [preview, setPreview] = useState<PreviewScholarship[]>([]);
   useEffect(() => {
     const fetchData = async () => {
@@ -62,9 +72,8 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
       // Unclassified rows never count toward the public total.
       // headline_stats isn't in the generated types yet.
       const today = new Date().toISOString().slice(0, 10);
-      const [{ data: headline }, { count: studentCount }, { data: previewData }] = await Promise.all([
+      const [{ data: headline }, { data: previewData }] = await Promise.all([
         (supabase as any).rpc('headline_stats'),
-        supabase.from('student_profiles').select('id', { count: 'exact', head: true }),
         (supabase as any)
           .from('scholarships')
           .select('name, award_amount, award_period, amount_min, recipient_type, service_obligation, deadline, link_checked_at, eligibility_rules(min_gpa, enrollment_level)')
@@ -76,12 +85,11 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
           .limit(10),
       ]);
       if (headline) {
-        setStats(prev => ({
-          scholarships: headline.classified_count,
-          activeScholarships: headline.active_count ?? headline.classified_count,
-          totalMatched: headline.total_per_year,
-          students: studentCount ?? prev?.students ?? 0,
-        }));
+        setStats({
+          classifiedCount: headline.classified_count,
+          activeCount: headline.active_count ?? headline.classified_count,
+          totalPerYear: headline.total_per_year,
+        });
       }
       if (previewData) {
         setPreview(
@@ -104,6 +112,10 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
       }
     };
     fetchData();
+    // Timeout fallback: skeleton holds layout while stats load; if the
+    // RPC hangs, swap to honest non-numeric copy — never a dash flash.
+    const t = setTimeout(() => setStatsTimedOut(true), 6000);
+    return () => clearTimeout(t);
   }, []);
 
   const go = () => navigate('/auth');
@@ -139,14 +151,12 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 <button className="ev-hero-signin" onClick={goSignIn}>Already have an account? Sign in</button>
               </div>
               <div className="ev-hero-proof">
-                {stats && stats.totalMatched > 0
-                  ? `$${Math.round(stats.totalMatched).toLocaleString()} in verified student awards open now across ${stats.scholarships} scholarships · Free always for students`
-                  : 'Free always for AUC students · matches in ~2 minutes'}
+                {heroProof(stats)}
               </div>
             </div>
 
             <div className="ev-spines">
-              {SCHOOLS.map(s => {
+              {SCHOOLS.map((s, i) => {
                 const page = SCHOOL_PAGES.find(p => p.school === s.school);
                 const active = schoolPage?.school === s.school;
                 return (
@@ -156,10 +166,13 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     className={`ev-spine${active ? ' ev-spine-active' : ''}`}
                     aria-current={active ? 'page' : undefined}
                     aria-label={page ? `Elevaid for ${page.label} students` : undefined}
+                    style={{ '--ev-spine-accent': s.light } as CSSProperties}
                   >
+                    <span className="ev-spine-index">{String(i + 1).padStart(2, '0')}</span>
                     <span className="ev-spine-mark">{s.initials}</span>
                     <span className="ev-spine-rule" />
-                    <span className="ev-spine-label">{s.short}</span>
+                    <span className="ev-spine-label">{s.label}</span>
+                    <span className="ev-spine-cue">See matches <ArrowRight size={11} /></span>
                   </a>
                 );
               })}
@@ -169,7 +182,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <MatchPreview onCreateAccount={go} initialSchool={schoolPage?.school} />
 
-        {!schoolPage && preview.length > 0 && (
+        {shouldShowExamples(preview.length) && (
           <div className="ev-preview-wrap">
             <div className="ev-preview-label">How a match looks — real scholarships currently live</div>
             <div className="ev-preview-grid">
@@ -200,12 +213,16 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         <div className="ev-stats-wrap">
           <div className="ev-stats-inner">
             <div>
-              <div className="ev-stat-hero-n">{stats ? `$${Math.round(stats.totalMatched).toLocaleString()}` : '—'}</div>
-              <div className="ev-stat-hero-l">Verified student awards open now, per year</div>
+              <div className="ev-stat-hero-n" aria-busy={!stats && !statsTimedOut}>
+                {statHeroValue(stats) ?? (statsTimedOut
+                  ? 'Open now'
+                  : <span className="ev-skeleton ev-stat-skeleton ev-stat-skeleton-hero" aria-hidden="true" />)}
+              </div>
+              <div className="ev-stat-hero-l">{statHeroLabel(stats)}</div>
               <div className="ev-stat-note">Even a $500 award is worth applying for — borrowed instead, that $500 costs far more than $500 by the time the loan is repaid.</div>
             </div>
             <div className="ev-stat-list">
-              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{stats ? stats.activeScholarships : '—'}</span><span className="ev-stat-list-l">Active scholarships</span></div>
+              <div className="ev-stat-list-row"><span className="ev-stat-list-n">{activeListingsValue(stats) ?? (statsTimedOut ? 'Live' : <span className="ev-skeleton ev-stat-skeleton ev-stat-skeleton-list" aria-hidden="true" />)}</span><span className="ev-stat-list-l">{activeListingsLabel(stats)}</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">2 min</span><span className="ev-stat-list-l">To see your matches</span></div>
               <div className="ev-stat-list-row"><span className="ev-stat-list-n">Free</span><span className="ev-stat-list-l">Always, for students</span></div>
             </div>
