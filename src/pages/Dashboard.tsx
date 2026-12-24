@@ -770,11 +770,14 @@ export default function Dashboard() {
                 )}
                 <div className="dash-sort-row">
                   <div className="dash-section-label">
+                    {theme
+                      ? <>Your <span style={{ color: theme.deep }}>{theme.short}</span> matches</>
+                      : 'Your matches'}
                     {sortMode === 'quick'
-                      ? 'Your matches — quickest applications first'
+                      ? ' — quickest applications first'
                       : sortMode === 'deadline'
-                        ? 'Your matches — soonest deadline first'
-                        : 'Your matches — sorted by best fit'}
+                        ? ' — soonest deadline first'
+                        : ' — sorted by best fit'}
                   </div>
                   <div className="dash-sort" role="group" aria-label="Sort your matches">
                     {([['fit', 'Best fit'], ['quick', 'Quick wins'], ['deadline', 'Deadline']] as [SortMode, string][]).map(([mode, label]) => (
