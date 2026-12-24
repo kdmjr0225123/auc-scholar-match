@@ -31,7 +31,7 @@ export const ELIGIBILITY_PROMPT = `- "eligibility": an object describing WHO can
   - "gender": "any", "female" or "male". "female" only if the page says women/female applicants only; likewise "male".
   - "fields": array of field families the applicant's major must fall in, chosen ONLY from: ${FIELD_FAMILIES.join(", ")}. Empty array if any major can apply. Use the broadest family that fits ("stem" for "any STEM major").
   - "class_years": array of current undergraduate years that may apply, from: freshman, sophomore, junior, senior. Empty array if all four can apply. "rising juniors" = sophomore; "graduating seniors" = senior.
-  - "enrollment_level": "grad_bound" if the award funds graduate/professional school (applicants are seniors going on to grad school), otherwise "undergrad".
+  - "enrollment_level": "grad_enrolled" if applicants must already be enrolled in a graduate/doctoral program, "professional" if they must be in a professional program (MD/JD/etc.), "grad_bound" if the award funds graduate/professional school for current seniors applying to go, otherwise "undergrad". When unsure between grad_enrolled and grad_bound, choose "grad_enrolled" (held from undergrad matching until reviewed).
   - "min_gpa": the minimum GPA on a 4.0 scale as a number, or null if none is stated.
   - "identity": array of requirements about who the applicant is that a transcript can't show, from: ${IDENTITY_TAGS.join(", ")}. Use "program_member" when applicants must already belong to a named program (e.g. "must be an Achieve Atlanta Scholar") and "organization_member" for a sponsor org/chapter membership. Do NOT include citizenship or residency in the United States. Empty array if none.
   - "schools": array of AUC schools that are explicitly named as eligible, from: morehouse, spelman, clark_atlanta, morris_brown. Empty array if the award is not limited to named schools.
@@ -42,7 +42,7 @@ export const ELIGIBILITY_PROMPT = `- "eligibility": an object describing WHO can
 export interface IngestRules {
   gender: Gender;
   fields: string[];
-  enrollment_level: "undergrad" | "grad_bound";
+  enrollment_level: "undergrad" | "grad_bound" | "grad_enrolled" | "professional";
   identity: string[];
   requires_nomination: boolean;
   min_gpa: number | null;
@@ -122,7 +122,13 @@ export function classifyEligibility(
 
   // Enrollment level
   const lvl = slug(e.enrollment_level ?? "undergrad");
-  const enrollment_level = lvl === "grad_bound" || lvl === "graduate" || lvl === "grad" ? "grad_bound" : "undergrad";
+  // Fail closed: ambiguous "graduate" means already enrolled (excluded from
+  // undergrad matching), not grad-bound (matched to seniors).
+  const enrollment_level =
+    lvl === "grad_bound" ? "grad_bound"
+    : lvl === "grad_enrolled" || lvl === "graduate" || lvl === "grad" || lvl === "doctoral" ? "grad_enrolled"
+    : lvl === "professional" ? "professional"
+    : "undergrad";
   if (enrollment_level === "grad_bound") years = ["senior"];
 
   // GPA: stricter of scraper and page
@@ -154,7 +160,9 @@ export function classifyEligibility(
     gender && gender !== "any" ? `${gender} only` : null,
     fields.length ? `fields: ${fields.join("/")}` : null,
     years.length && years.length < 4 ? `years: ${years.join("/")}` : null,
-    enrollment_level === "grad_bound" ? "grad-bound" : null,
+    enrollment_level === "grad_bound" ? "grad-bound"
+      : enrollment_level === "grad_enrolled" ? "grad-enrolled"
+      : enrollment_level === "professional" ? "professional-program" : null,
     min_gpa !== null ? `GPA ${min_gpa}` : null,
     identity.length ? `identity: ${identity.join("/")}` : null,
     eligible_schools.length ? `schools: ${eligible_schools.join("/")}` : null,

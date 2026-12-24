@@ -47,11 +47,13 @@ export interface MatchPreviewExample {
 export interface MatchPreviewResult {
   /** Confirmed matches (every checkable criterion met, nothing left to verify). */
   matchCount: number;
-  /** Sum of award amounts across confirmed matches. */
+  /** Per-year normalized total across confirmed matches, classified
+   *  student awards only (unclassified rows never count publicly). */
   totalAmount: number;
   /** Matches that depend on identity criteria we can't check anonymously. */
   mayQualifyCount: number;
-  /** Up to three confirmed matches, largest first. */
+  /** Up to three confirmed matches, soonest deadline first, classified only.
+   *  Example amounts arrive as `award_amount`. */
   examples: MatchPreviewExample[];
 }
 

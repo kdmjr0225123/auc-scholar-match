@@ -7,7 +7,8 @@
 //
 // Rules, in plain terms:
 //   - Every stated criterion is a HARD exclude: school, grad-year range, class
-//     year, GPA, major / field of study, gender, grad-school-only.
+//     year, GPA, major / field of study, gender, grad-school-only,
+//     already-in-grad-school.
 //   - Gender: Morehouse = men, Spelman = women. Coed schools (Clark Atlanta,
 //     Morris Brown) still see gender-specific awards, labeled "Women only" /
 //     "Men only" so the student can judge.
@@ -37,7 +38,7 @@ export interface RulesLike {
   graduation_year_max?: number | null;
   gender?: Gender | string | null;
   fields?: string[] | null;
-  enrollment_level?: "undergrad" | "grad_bound" | string | null;
+  enrollment_level?: "undergrad" | "grad_bound" | "grad_enrolled" | "professional" | string | null;
   identity?: string[] | null;
   requires_nomination?: boolean | null;
 }
@@ -188,6 +189,13 @@ export function checkEligibility(
   if (years.length > 0 && years.length < ALL_YEARS.length && cy) {
     if (!years.includes(cy)) fail.push(`Open to ${years.join(", ")} only`);
     else { pass.push(`Open to ${cy}s`); score += 10; }
+  }
+
+  // Awards requiring current grad/professional enrollment never match
+  // AUC undergrads. Hard exclude, not may-qualify: no AUC student in the
+  // product's audience can apply today.
+  if (rules.enrollment_level === "grad_enrolled" || rules.enrollment_level === "professional") {
+    fail.push("For students already in graduate school");
   }
 
   // Grad-school funding: seniors only
