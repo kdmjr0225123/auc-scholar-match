@@ -1,0 +1,160 @@
+# PR passer — KJ's hands-off merge gate.
+#
+# Evaluates a PR against .github/pr-passer-policy.yml using only API
+# metadata (file list, sizes, labels, check states). It never checks out
+# or executes PR code, and it reads the policy + checker from the BASE
+# branch, so a PR cannot rewrite its own gate to pass itself.
+# (Blocked paths in the policy also stop any PR touching .github/**.)
+#
+# Pass  -> summary comment, approval attempt, squash auto-merge enabled.
+#          GitHub merges once branch-protection requirements are met.
+# Fail  -> comment naming every rule that failed; PR waits for KJ.
+#
+# Note on approval: a review from GITHUB_TOKEN (github-actions[bot]) may
+# not count toward "required approving reviews" in branch protection.
+# That is fine by design — auto-merge is the primary path, and the
+# policy check above is the real gate. If KJ wants the approval itself
+# to count, that needs a PAT/App token, which is a deliberate separate
+# decision, not a default.
+
+name: pr-passer
+
+"on":
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review, edited, converted_to_draft]
+  check_suite:
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to evaluate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: pr-passer-${{ github.event.pull_request.number || github.event.check_suite.head_branch || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  pr-passer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve PR number
+        id: pr
+        env:
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          SUITE_PR: ${{ github.event.check_suite.pull_requests[0].number }}
+          INPUT_PR: ${{ inputs.pr_number }}
+        run: |
+          PR_NUMBER="${EVENT_PR:-${SUITE_PR:-$INPUT_PR}}"
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No PR associated with this event; nothing to evaluate."
+          fi
+
+      - name: Evaluate policy and act
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -uo pipefail
+          WORK="$(mktemp -d)"
+          cd "$WORK"
+
+          gh api "repos/$REPO/pulls/$PR_NUMBER" > pr-api.json
+          BASE_SHA="$(jq -r .base.sha pr-api.json)"
+          HEAD_SHA="$(jq -r .head.sha pr-api.json)"
+          STATE="$(jq -r .state pr-api.json)"
+          if [ "$STATE" != "open" ]; then
+            echo "PR #$PR_NUMBER is $STATE; skipping."
+            exit 0
+          fi
+
+          # Policy + checker come from the base branch, never the PR.
+          if ! gh api -H "Accept: application/vnd.github.raw" \
+                "repos/$REPO/contents/.github/pr-passer-policy.yml?ref=$BASE_SHA" > policy.yml 2>/dev/null \
+             || ! gh api -H "Accept: application/vnd.github.raw" \
+                "repos/$REPO/contents/scripts/pr-passer-check.mjs?ref=$BASE_SHA" > pr-passer-check.mjs 2>/dev/null; then
+            echo "Passer files not on base branch yet (install PR?). Leaving PR for KJ."
+            exit 0
+          fi
+
+          gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
+            | jq -s 'add // [] | map({filename, previous_filename, additions, deletions, status})' > files.json
+          gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+            | jq '[.check_runs[] | {name, status, conclusion}]' > checks.json
+
+          jq -n --slurpfile pr pr-api.json --slurpfile files files.json --slurpfile checks checks.json '{
+            number: $pr[0].number,
+            title: $pr[0].title,
+            draft: $pr[0].draft,
+            headRef: $pr[0].head.ref,
+            baseRef: $pr[0].base.ref,
+            author: $pr[0].user.login,
+            headRepo: $pr[0].head.repo.full_name,
+            baseRepo: $pr[0].base.repo.full_name,
+            labels: [$pr[0].labels[].name],
+            files: $files[0],
+            checks: $checks[0]
+          }' > metadata.json
+
+          set +e
+          node pr-passer-check.mjs --policy policy.yml --pr metadata.json --json > verdict.json
+          CODE=$?
+          set -e
+          if [ "$CODE" -eq 2 ]; then
+            echo "::error::pr-passer checker errored; leaving PR for KJ."
+            cat verdict.json || true
+            exit 1
+          fi
+          PASS="$(jq -r .pass verdict.json)"
+          echo "Verdict: pass=$PASS"
+          jq . verdict.json
+
+          # Build the status comment (upserted via marker, no spam).
+          {
+            echo "<!-- pr-passer -->"
+            if [ "$PASS" = "true" ]; then
+              echo "**PR passer: PASS** — policy satisfied, squash auto-merge enabled."
+              echo ""
+              jq -r '"- \(.stats.filesChanged) files, \(.stats.countedLines) counted lines, branch `\(.stats.headRef)`"' verdict.json
+              echo "- CI green, no blocked paths, no hold labels."
+            else
+              echo "**PR passer: HOLD** — this PR waits for KJ. Failed rules:"
+              echo ""
+              jq -r '.reasons[] | "- " + .' verdict.json
+              echo ""
+              echo "Fix the above, or KJ merges manually / removes the hold."
+            fi
+          } > comment.md
+
+          EXISTING_ID="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            | jq -s -r '[add // [] | .[] | select(.body | contains("<!-- pr-passer -->"))] | last | .id // empty')"
+          if [ -n "$EXISTING_ID" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$EXISTING_ID" \
+              -F body=@comment.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" \
+              -F body=@comment.md > /dev/null
+          fi
+
+          if [ "$PASS" = "true" ]; then
+            # Approval is best-effort (see header note); auto-merge is the path.
+            gh pr review "$PR_NUMBER" --repo "$REPO" --approve \
+              --body "PR passer: policy satisfied." || true
+            if ! gh pr merge "$PR_NUMBER" --repo "$REPO" --auto --squash; then
+              echo "::warning::Could not enable auto-merge. Check repo Settings -> General -> Allow auto-merge, and branch protection on the base branch."
+              exit 1
+            fi
+          else
+            gh pr merge "$PR_NUMBER" --repo "$REPO" --disable-auto || true
+          fi

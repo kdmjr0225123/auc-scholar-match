@@ -1,0 +1,135 @@
+# PR passer policy — AIRTIGHT profile for a live, student-facing app.
+# Installed into kdmjr0225123/auc-scholar-match (Elevaid) 2026-12-24.
+# Stricter than the universal template on purpose: this app is live and
+# students depend on it, so anything beyond small routine UI/copy/code
+# changes waits for KJ. Other live projects can adopt this profile via
+# install.mjs --profile live-student-facing (then tune authors/checks).
+#
+# Flat keys only (the checker has no YAML dependency).
+
+# Qualify by branch prefix ONLY. A label alone never qualifies here —
+# labels are too easy to add to the wrong PR.
+allowed_branch_prefixes:
+  - muse/
+allowed_labels: []
+
+# Only into main. Stacked/feature-base PRs never auto-merge.
+allowed_base_branches:
+  - main
+
+# Only KJ's own PRs, and only from this repo — fork heads never pass,
+# even named muse/*.
+allowed_authors:
+  - kdmjr0225123
+require_same_repo_head: true
+
+blocked_labels:
+  - hold
+  - needs-kj
+
+# Tight size ceilings for a live app.
+max_files_changed: 25
+max_lines_changed: 800
+
+# Dependency churn counts toward the budget (and package files are
+# blocked below anyway, so dependency changes always wait for KJ).
+count_lockfile_lines: true
+
+# CI gate: the repo's "checks" job (typecheck, unit tests, edge-function
+# sync, vite build) must conclude exactly "success" — neutral/skipped
+# holds. Any other pending/failing check holds too.
+require_ci_green: true
+required_checks:
+  - checks
+min_checks: 1
+ignore_check_names:
+  - pr-passer
+
+# Binary/asset changes wait for KJ (size caps cannot review binaries).
+# Includes legit icon/image PRs — intended in airtight v1.
+blocked_extensions:
+  - png
+  - jpg
+  - jpeg
+  - gif
+  - webp
+  - avif
+  - bmp
+  - tif
+  - tiff
+  - ico
+  - icns
+  - svg
+  - woff
+  - woff2
+  - ttf
+  - otf
+  - eot
+  - zip
+  - tar
+  - gz
+  - tgz
+  - bz2
+  - xz
+  - 7z
+  - rar
+  - exe
+  - dll
+  - so
+  - dylib
+  - bin
+  - wasm
+  - pdf
+  - mp3
+  - mp4
+  - mov
+  - webm
+  - wav
+  - ogg
+
+# Sensitive paths — universal list plus everything that can change what
+# students see, what data is exposed, or how the app builds/deploys.
+# Matching is case-insensitive; rename previous filenames are checked.
+blocked_paths:
+  # The passer itself and CI — a PR must never rewrite its own gate.
+  - .github/**
+  - scripts/pr-passer-check.mjs
+  # All of Supabase: migrations, RLS, edge functions, config.
+  - supabase/**
+  - "**/migrations/**"
+  - "**/*rls*"
+  - "**/policies/**"
+  # Auth and session handling.
+  - "**/auth/**"
+  - "**/*auth*"
+  # Legal surface (case-insensitive matching covers Privacy.tsx etc.;
+  # capitalized patterns are belt-and-suspenders).
+  - "**/privacy*"
+  - "**/Privacy*"
+  - "**/terms*"
+  - "**/Terms*"
+  - "**/legal/**"
+  # Money surface.
+  - "**/pricing*"
+  - "**/billing*"
+  - "**/checkout*"
+  - "**/payments/**"
+  # Launch gating and app shell / deploy config.
+  - src/lib/launch.ts
+  - index.html
+  - vercel.json
+  - vite.config.*
+  - tsconfig*.json
+  # Public assets: robots, sitemap, unfurl shells, icons.
+  - public/**
+  # Dependencies: any package change waits for KJ.
+  - package.json
+  - package-lock.json
+  # Secrets and env.
+  - .env
+  - .env.*
+  - "**/.env"
+  - "**/.env.*"
+  - "**/*secret*"
+  - "**/*.pem"
+  - "**/*.key"
