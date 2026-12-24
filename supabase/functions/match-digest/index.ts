@@ -10,7 +10,7 @@ import { isEligible, type RulesLike, type ScholarshipLike, type StudentLike } fr
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const FROM = "Elevaid <notifications@elevaid.pro>";
+const FROM = "Elevaid <notifications@elevaid.app>";
 const UNSUB_BASE = `${SUPABASE_URL}/functions/v1/email-unsubscribe`;
 const MAX_LISTED = 5;
 const FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60 * 1000; // never backfill a student's whole history
@@ -61,11 +61,11 @@ function renderEmail(firstName: string, items: Row[], extra: number, unsubUrl: s
 <tr><td style="padding:0 0 18px;color:rgba(255,255,255,.65);font-size:14px">Verified and open now. Added to your matches today.</td></tr>
 ${cards}
 <tr><td>${more}</td></tr>
-<tr><td style="padding:18px 0 0"><a href="https://elevaid.pro/dashboard" style="display:block;background:#E8B84B;color:#0A1628;text-align:center;padding:14px;border-radius:10px;font-weight:700;text-decoration:none">View my matches</a></td></tr>
-<tr><td style="padding:16px 0 0;text-align:center;color:rgba(255,255,255,.6);font-size:13px;line-height:1.6">Applying soon? Elevaid Pro coaches your resume and essay for each application — free for the founding cohort during our pilot. <a href="https://elevaid.pro/pro" style="color:#E8B84B;font-weight:700;text-decoration:none">See how Pro works</a></td></tr>
+<tr><td style="padding:18px 0 0"><a href="https://elevaid.app/dashboard" style="display:block;background:#E8B84B;color:#0A1628;text-align:center;padding:14px;border-radius:10px;font-weight:700;text-decoration:none">View my matches</a></td></tr>
+<tr><td style="padding:16px 0 0;text-align:center;color:rgba(255,255,255,.6);font-size:13px;line-height:1.6">Applying soon? Elevaid Pro coaches your resume and essay for each application — free for the founding cohort during our pilot. <a href="https://elevaid.app/pro" style="color:#E8B84B;font-weight:700;text-decoration:none">See how Pro works</a></td></tr>
 <tr><td style="padding:24px 0 0;color:rgba(255,255,255,.35);font-size:11px;text-align:center;line-height:1.6">
 You're getting this because you have an Elevaid account. At most one match email a day.<br>
-<a href="${unsubUrl}" style="color:rgba(255,255,255,.55)">Unsubscribe</a> · Where access meets opportunity · elevaid.pro</td></tr>
+<a href="${unsubUrl}" style="color:rgba(255,255,255,.55)">Unsubscribe</a> · Where access meets opportunity · elevaid.app</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

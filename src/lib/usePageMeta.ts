@@ -19,7 +19,7 @@ export function usePageMeta(title: string, description: string, canonicalPath: s
       set('meta[name="description"]', 'content', description),
       set('meta[property="og:title"]', 'content', title),
       set('meta[property="og:description"]', 'content', description),
-      set('meta[property="og:url"]', 'content', `https://elevaid.pro${canonicalPath}`),
+      set('meta[property="og:url"]', 'content', `https://elevaid.app${canonicalPath}`),
       set('meta[name="twitter:title"]', 'content', title),
       set('meta[name="twitter:description"]', 'content', description),
     ];
@@ -32,7 +32,7 @@ export function usePageMeta(title: string, description: string, canonicalPath: s
     }
     const canonical = canon;
     const prevHref = canonical.href;
-    canonical.href = `https://elevaid.pro${canonicalPath}`;
+    canonical.href = `https://elevaid.app${canonicalPath}`;
     return () => {
       document.title = prevTitle;
       undo.forEach((f) => f());

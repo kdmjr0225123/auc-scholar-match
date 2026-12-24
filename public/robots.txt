@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://elevaid.pro/sitemap.xml
+Sitemap: https://elevaid.app/sitemap.xml
