@@ -5,10 +5,10 @@ export default function Privacy() {
   return (
     <LegalLayout title="Privacy Policy" effectiveDate="December 24, 2026">
       <p>
-        Elevaid (“Elevaid,” “we,” “us”) runs elevaid.pro, which matches students at Atlanta
+        Elevaid (“Elevaid,” “we,” “us”) runs elevaid.app, which matches students at Atlanta
         University Center schools with scholarships they qualify for. This policy explains what we
         collect, why, who helps us run the service, and the choices you have. Questions go
-        to <a href="mailto:support@elevaid.pro">support@elevaid.pro</a>.
+        to <a href="mailto:support@elevaid.app">support@elevaid.app</a>.
       </p>
 
       <h2>What we collect</h2>
@@ -165,7 +165,7 @@ export default function Privacy() {
         <li>Unsubscribe from match and reminder emails from any of those emails.</li>
         <li>
           Ask for a copy of your data, or for your whole account to be deleted, by emailing{' '}
-          <a href="mailto:support@elevaid.pro">support@elevaid.pro</a> from the address on your
+          <a href="mailto:support@elevaid.app">support@elevaid.app</a> from the address on your
           account. Within 30 days we will delete your account, profile, uploaded resume,
           resume-review text and results, essay drafts and critiques, stories, application tracker
           and outcomes, and Pro access record.
@@ -200,7 +200,7 @@ export default function Privacy() {
 
       <h2>Contact</h2>
       <p>
-        Elevaid · <a href="mailto:support@elevaid.pro">support@elevaid.pro</a>
+        Elevaid · <a href="mailto:support@elevaid.app">support@elevaid.app</a>
       </p>
     </LegalLayout>
   );

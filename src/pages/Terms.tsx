@@ -5,7 +5,7 @@ export default function Terms() {
   return (
     <LegalLayout title="Terms of Service" effectiveDate="December 24, 2026">
       <p>
-        These terms cover your use of elevaid.pro, run by Elevaid (“Elevaid,” “we,” “us”). By
+        These terms cover your use of elevaid.app, run by Elevaid (“Elevaid,” “we,” “us”). By
         creating an account or using the site, you agree to them. Our{' '}
         <Link to="/privacy">Privacy Policy</Link> explains how we handle your data.
       </p>
@@ -90,7 +90,7 @@ export default function Terms() {
       <h2>Ending your account</h2>
       <p>
         You can stop using Elevaid at any time and ask us to delete your account by emailing{' '}
-        <a href="mailto:support@elevaid.pro">support@elevaid.pro</a> (see the Privacy Policy for
+        <a href="mailto:support@elevaid.app">support@elevaid.app</a> (see the Privacy Policy for
         what deletion covers and how long it takes). We may suspend or close accounts that break
         these terms or put other users or the service at risk.
       </p>
@@ -119,7 +119,7 @@ export default function Terms() {
 
       <h2>Contact</h2>
       <p>
-        Elevaid · <a href="mailto:support@elevaid.pro">support@elevaid.pro</a>
+        Elevaid · <a href="mailto:support@elevaid.app">support@elevaid.app</a>
       </p>
     </LegalLayout>
   );
