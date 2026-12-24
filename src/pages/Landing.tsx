@@ -155,7 +155,12 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               </div>
             </div>
 
-            <div className="ev-spines">
+            <div>
+              <div className="ev-spines-head">
+                <div className="ev-spines-title">Start with your school</div>
+                <div className="ev-spines-sub">Pick your school to see the scholarships matched to it.</div>
+              </div>
+              <div className="ev-spines">
               {SCHOOLS.map((s, i) => {
                 const page = SCHOOL_PAGES.find(p => p.school === s.school);
                 const active = schoolPage?.school === s.school;
@@ -176,6 +181,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                   </a>
                 );
               })}
+              </div>
             </div>
           </div>
         </div>
@@ -368,7 +374,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <span>Elevaid</span>
           </div>
           <div className="ev-foot-links">
-            {SCHOOL_PAGES.map(p => <a key={p.slug} href={`/${p.slug}`}>{p.short}</a>)}
+            {SCHOOL_PAGES.map(p => <a key={p.slug} href={`/${p.slug}`}>Elevaid for {p.short}</a>)}
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </div>

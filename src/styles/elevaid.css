@@ -457,6 +457,9 @@ button:focus-visible {
 /* School spines: flat navy bands; school color is an accent only
    (top rule + initials, AA-checked light variants from schoolTheme),
    navy/gold system dominant. No fills, no logos. */
+.ev-spines-head { margin-bottom: 0.9rem; }
+.ev-spines-title { font-family: var(--ev-font-display); font-weight: 700; font-size: 1.125rem; color: #fff; letter-spacing: -0.01em; }
+.ev-spines-sub { font-size: 0.8125rem; color: var(--ev-text-muted); margin-top: 0.2rem; }
 .ev-spines { display: flex; height: 196px; border: 1px solid var(--ev-border); border-radius: var(--ev-radius-lg); overflow: hidden; }
 @media (min-width: 900px) { .ev-spines { height: 400px; } }
 .ev-spine {
