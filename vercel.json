@@ -1,1 +1,52 @@
-{"rewrites":[{"source":"/(.*)", "destination":"/index.html"}]}
+{
+  "rewrites": [
+    {
+      "source": "/morehouse",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|TelegramBot|Pinterest|redditbot|Applebot|Googlebot|bingbot).*"
+        }
+      ],
+      "destination": "/morehouse.html"
+    },
+    {
+      "source": "/spelman",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|TelegramBot|Pinterest|redditbot|Applebot|Googlebot|bingbot).*"
+        }
+      ],
+      "destination": "/spelman.html"
+    },
+    {
+      "source": "/clark-atlanta",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|TelegramBot|Pinterest|redditbot|Applebot|Googlebot|bingbot).*"
+        }
+      ],
+      "destination": "/clark-atlanta.html"
+    },
+    {
+      "source": "/morris-brown",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|TelegramBot|Pinterest|redditbot|Applebot|Googlebot|bingbot).*"
+        }
+      ],
+      "destination": "/morris-brown.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
