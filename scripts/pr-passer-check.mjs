@@ -9,7 +9,12 @@
 //   node pr-passer-check.mjs --policy .github/pr-passer-policy.yml --pr pr.json [--json]
 //   node pr-passer-check.mjs --policy policy.yml --pr -        # PR JSON on stdin
 //
-// Exit codes: 0 = pass, 1 = policy fail (PR waits for KJ), 2 = usage/parse error.
+// Exit codes: 0 = pass, 1 = policy hold (PR waits for KJ), 2 = usage/parse
+// error, 3 = pending (only CI state blocks; re-evaluate when CI settles).
+// Pending is not a hold: the PR usually opens before CI finishes, and a
+// check_suite event from an Actions-created suite does not reliably
+// retrigger this workflow, so pending must stay visibly waiting and be
+// swept again later instead of posting a terminal HOLD.
 //
 // PR metadata schema:
 //   {
@@ -160,6 +165,7 @@ function extensionOf(filename) {
 
 export function evaluate(pr, policy) {
   const reasons = [];
+  const pendingReasons = [];
   const labels = pr.labels ?? [];
   const files = pr.files ?? [];
   const headRef = pr.headRef ?? "";
@@ -283,8 +289,8 @@ export function evaluate(pr, policy) {
       // airtight mode that holds, it does not pass.
       for (const name of required) {
         const c = checks.find((x) => x.name === name);
-        if (!c) reasons.push(`Required check "${name}" has not reported yet.`);
-        else if (c.status !== "completed") reasons.push(`Required check "${name}" is still ${c.status}.`);
+        if (!c) pendingReasons.push(`Required check "${name}" has not reported yet.`);
+        else if (c.status !== "completed") pendingReasons.push(`Required check "${name}" is still ${c.status}.`);
         else if (c.conclusion !== "success") {
           reasons.push(`Required check "${name}" concluded "${c.conclusion}" — required checks must succeed, not skip.`);
         }
@@ -293,22 +299,22 @@ export function evaluate(pr, policy) {
       // neutral/skipped is tolerated only for non-required checks.
       for (const c of checks) {
         if (required.includes(c.name)) continue;
-        if (c.status !== "completed") reasons.push(`Check "${c.name}" is still ${c.status}.`);
+        if (c.status !== "completed") pendingReasons.push(`Check "${c.name}" is still ${c.status}.`);
         else if (!["success", "neutral", "skipped"].includes(c.conclusion)) {
           reasons.push(`Check "${c.name}" concluded "${c.conclusion}".`);
         }
       }
       if (checks.length < minChecks) {
-        reasons.push(`Only ${checks.length} CI check(s) reported, need at least ${minChecks}.`);
+        pendingReasons.push(`Only ${checks.length} CI check(s) reported, need at least ${minChecks}.`);
       }
     } else if (checks.length < minChecks) {
-      reasons.push(
-        `No CI checks reported on the head commit (need at least ${minChecks}). ` +
+      pendingReasons.push(
+        `No CI checks reported on the head commit yet (need at least ${minChecks}). ` +
         `If this repo has no CI, set require_ci_green: false in the policy — deliberately, not by accident.`
       );
     } else {
       for (const c of checks) {
-        if (c.status !== "completed") reasons.push(`Check "${c.name}" is still ${c.status}.`);
+        if (c.status !== "completed") pendingReasons.push(`Check "${c.name}" is still ${c.status}.`);
         else if (!["success", "neutral", "skipped"].includes(c.conclusion)) {
           reasons.push(`Check "${c.name}" concluded "${c.conclusion}".`);
         }
@@ -316,9 +322,12 @@ export function evaluate(pr, policy) {
     }
   }
 
+  const state = reasons.length > 0 ? "hold" : pendingReasons.length > 0 ? "pending" : "pass";
   return {
-    pass: reasons.length === 0,
+    pass: state === "pass",
+    state,
     reasons,
+    pendingReasons,
     stats: {
       filesChanged: files.length,
       countedLines,
@@ -356,13 +365,17 @@ function main(argv) {
   const verdict = evaluate(pr, policy);
   if (args.json) {
     console.log(JSON.stringify(verdict, null, 2));
-  } else if (verdict.pass) {
+  } else if (verdict.state === "pass") {
     console.log(`PASS — ${verdict.stats.filesChanged} files, ${verdict.stats.countedLines} counted lines, branch ${verdict.stats.headRef}`);
+  } else if (verdict.state === "pending") {
+    console.log("WAITING — policy passes so far; CI has not settled:");
+    for (const r of verdict.pendingReasons) console.log(`  - ${r}`);
   } else {
     console.log("HOLD — this PR waits for KJ:");
     for (const r of verdict.reasons) console.log(`  - ${r}`);
+    for (const r of verdict.pendingReasons) console.log(`  - (also pending) ${r}`);
   }
-  return verdict.pass ? 0 : 1;
+  return verdict.state === "pass" ? 0 : verdict.state === "pending" ? 3 : 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
