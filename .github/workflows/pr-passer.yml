@@ -43,7 +43,8 @@ name: pr-passer
         type: string
 
 permissions:
-  contents: read
+  # write is required to merge; with read, `gh pr merge` is refused.
+  contents: write
   pull-requests: write
   checks: read
   statuses: read

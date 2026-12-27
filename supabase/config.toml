@@ -61,3 +61,29 @@ entrypoint = "./functions/resume-strengthen/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/essay-critique/index.ts"
+
+
+# Called by pg_cron or from email links, which send no Supabase JWT. The
+# default is verify_jwt = true, which makes the gateway return 401 before the
+# function runs. Audit and digest check x-pipeline-secret themselves;
+# email-unsubscribe checks a signed token.
+[functions.scholarship-audit]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/scholarship-audit/index.ts"
+
+[functions.match-digest]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/match-digest/index.ts"
+
+[functions.email-unsubscribe]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/email-unsubscribe/index.ts"
+
+# No caller check of its own. It writes only its own coverage-run rows.
+[functions.synthetic-coverage-check]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/synthetic-coverage-check/index.ts"
