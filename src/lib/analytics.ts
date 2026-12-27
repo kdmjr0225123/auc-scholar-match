@@ -27,6 +27,11 @@ export function initAnalytics(): void {
   if (!key || initialized || typeof window === 'undefined') return;
 
   posthog.init(key, {
+    // Cookieless: identifiers live in memory only — no cookies, no
+    // localStorage. Disclosed in the Privacy Policy (Cookies and local
+    // storage). Trade-off: identity does not persist across page loads,
+    // so identify() must run again each session (it does, on sign-in).
+    persistence: 'memory',
     api_host: (import.meta.env.VITE_POSTHOG_HOST as string | undefined) || 'https://us.i.posthog.com',
     person_profiles: 'identified_only',
     // SPA: record a pageview on every client-side route change, nothing else
