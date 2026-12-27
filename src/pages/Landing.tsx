@@ -275,7 +275,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 </ul>
               </div>
             </div>
-            <p className="ev-split-note">During the founding pilot, Pro is free for the founding cohort. We are working with AUC offices to sponsor it for every student. Elevaid itself stays free either way.</p>
+            <p className="ev-split-note">During the founding pilot, Pro is free for the founding cohort. Our goal is school sponsorship so Pro stays free for students — no school sponsors it yet. Elevaid itself stays free either way.</p>
           </div>
         </div>
 
@@ -295,10 +295,10 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               {[
                 ['Listings', 'Verified live, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
                 ['Where Apply goes', 'Directly to the scholarship sponsor', 'Through layers of aggregator and lead-gen pages'],
-                ['Your data', 'Never sold. Used for matching only', 'Shared with colleges and marketers as the business model'],
+                ['Your data', 'Never sold. Used for matching only', 'Often shared with colleges and marketers'],
                 ['Matching', 'AUC-only: your school, GPA, and major checked requirement by requirement', 'Generic filters for every student everywhere'],
                 ['Application help', 'Pro coaches your resume and essays — it never writes for you', 'Sweepstakes entries and generic tips'],
-                ['Price for students', 'Free, always. Pro is sponsored by schools, not sold to students', 'Free to browse, paid for with your information'],
+                ['Price for students', 'Free, always. Pro is free during the pilot; school sponsorship is the goal', 'Free to browse, often supported by sharing student information'],
               ].map(([label, us, them]) => (
                 <div className="ev-diff-row" role="row" key={label}>
                   <span className="ev-diff-label" role="rowheader">{label}</span>
