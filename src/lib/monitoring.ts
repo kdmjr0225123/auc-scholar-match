@@ -2,6 +2,8 @@ import * as Sentry from '@sentry/react';
 
 // Error tracking (Sentry). No-op until VITE_SENTRY_DSN is set.
 // sendDefaultPii stays off: no IP addresses, cookies or user emails.
+// Cookieless by design — Sentry sets no cookies here. Disclosed in the
+// Privacy Policy (Cookies and local storage).
 
 export function initMonitoring(): void {
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;

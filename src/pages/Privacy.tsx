@@ -30,7 +30,8 @@ export default function Privacy() {
         <li>
           <strong>Resume reviews (optional).</strong> If you use the resume reviewer, we save the text
           we read from your resume along with the scores and suggested edits, so you can come back
-          to them.
+          to them. You can delete a saved review, including that text, from the Resume Review
+          page at any time.
         </li>
         <li>
           <strong>Elevaid Pro (if you have access).</strong> Essay drafts you save, the critiques we
@@ -128,9 +129,14 @@ export default function Privacy() {
         <li>Groq: AI feedback, only when you run an AI feature (see above)</li>
         <li>PostHog: product analytics (see Usage and error data)</li>
         <li>Sentry: crash and error reporting</li>
+        <li>
+          Google Fonts: the Sora and DM Sans typefaces load from Google’s servers, so your browser
+          sends Google your IP address and basic request details when a page loads. We don’t send
+          Google your account or profile data.
+        </li>
       </ul>
       <p>
-        <strong>Schools.</strong> Schools are how Elevaid Pro is funded; your data is not. If your
+        <strong>Schools.</strong> Our goal is for schools to fund Elevaid Pro; your data never does. If your
         school sponsors or endorses Elevaid, the school sees anonymous totals only: how many
         students are active, matches found, applications marked, and dollars applied for and
         reported won, broken down by school and by free vs Pro. Totals never include your name,
@@ -143,6 +149,15 @@ export default function Privacy() {
       <p>
         We may also disclose information if the law requires it, or to protect the safety of our
         users or the service.
+      </p>
+
+      <h2>Cookies and local storage</h2>
+      <p>
+        We don’t use advertising or cross-site tracking cookies. Your browser stores your sign-in
+        session locally so you stay signed in. Product analytics (PostHog) is configured to be
+        cookieless — it keeps its identifiers in memory only and sets no cookies or local-storage
+        entries — and error reporting (Sentry) sends no cookies. If that ever changes, we’ll
+        update this section first.
       </p>
 
       <h2>Emails and unsubscribing</h2>
@@ -162,6 +177,7 @@ export default function Privacy() {
       <ul>
         <li>Update your profile, or replace or remove your resume, on your Profile page.</li>
         <li>Delete individual essays and stories in Pro.</li>
+        <li>Delete a saved resume review, including its stored text, on the Resume Review page.</li>
         <li>Unsubscribe from match and reminder emails from any of those emails.</li>
         <li>
           Ask for a copy of your data, or for your whole account to be deleted, by emailing{' '}
