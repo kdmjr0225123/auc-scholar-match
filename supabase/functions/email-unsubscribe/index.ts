@@ -28,7 +28,7 @@ function page(title: string, body: string, status = 200): Response {
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0A1628;font-family:system-ui,-apple-system,sans-serif;color:#fff;padding:24px">
 <div style="max-width:440px;text-align:center"><div style="color:#E8B84B;font-weight:700;font-size:20px;margin-bottom:16px">Elevaid</div>
 <h1 style="font-size:22px;margin:0 0 12px">${title}</h1><p style="color:rgba(255,255,255,.7);line-height:1.5;margin:0 0 24px">${body}</p>
-<a href="https://elevaid.pro/dashboard" style="color:#E8B84B;text-decoration:none;font-weight:600">Go to my matches →</a></div></body></html>`;
+<a href="https://elevaid.app/dashboard" style="color:#E8B84B;text-decoration:none;font-weight:600">Go to my matches →</a></div></body></html>`;
   return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
