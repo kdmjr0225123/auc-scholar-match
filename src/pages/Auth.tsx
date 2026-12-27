@@ -34,6 +34,7 @@ export default function Auth() {
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<Mode>(searchParams.get('mode') === 'signin' ? 'signin' : 'signup');
   const [loading, setLoading] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const [forgot, setForgot] = useState<{ open: boolean; email: string; loading: boolean; sent: boolean; error: string | null }>(
     { open: false, email: '', loading: false, sent: false, error: null },
@@ -106,6 +107,10 @@ export default function Auth() {
     setForm(f => ({ ...f, [k]: e.target.value }));
 
   const handleSubmit = async () => {
+    if (mode === 'signup' && !ageConfirmed) {
+      toast({ variant: 'destructive', title: 'Age confirmation', description: 'Please confirm you are at least 13 years old.' });
+      return;
+    }
     if (!form.email || !form.password) {
       toast({ variant: 'destructive', title: 'Missing fields', description: 'Please fill in all fields.' });
       return;
@@ -241,6 +246,19 @@ export default function Auth() {
               </div>
             )}
 
+            {mode === 'signup' && (
+              <label htmlFor="age-confirm" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', margin: '0.25rem 0 0.75rem', cursor: 'pointer' }}>
+                <input
+                  id="age-confirm"
+                  type="checkbox"
+                  checked={ageConfirmed}
+                  onChange={e => setAgeConfirmed(e.target.checked)}
+                  required
+                  style={{ marginTop: '0.15rem' }}
+                />
+                <span>I confirm I am at least 13 years old.</span>
+              </label>
+            )}
             <button type="submit" className="ev-btn ev-btn-primary ev-btn-block auth-submit" disabled={loading} >
               {loading ? 'Loading…' : mode === 'signup' ? <>Continue <ArrowRight size={15} /></> : <>Sign In <ArrowRight size={15} /></>}
             </button>
