@@ -72,7 +72,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         (supabase as any).rpc('headline_stats'),
         (supabase as any)
           .from('scholarships')
-          .select('name, award_amount, award_period, amount_min, recipient_type, service_obligation, deadline, link_checked_at, eligibility_rules(min_gpa, enrollment_level)')
+          .select('name, award_amount, award_period, amount_min, recipient_type, service_obligation, deadline, link_checked_at, min_gpa, eligibility_rules(min_gpa, enrollment_level)')
           .eq('is_active', true)
           .in('recipient_type', ['student', 'both'])
           .neq('award_period', 'unknown')
@@ -100,7 +100,9 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               award_amount: s.award_amount,
               award_period: s.award_period ?? null,
               service_obligation: s.service_obligation ?? null,
-              min_gpa: s.eligibility_rules?.[0]?.min_gpa ?? s.eligibility_rules?.min_gpa ?? null,
+              // Signed-out visitors can't read eligibility_rules, so fall back to
+              // the GPA stored on the scholarship itself.
+              min_gpa: s.eligibility_rules?.[0]?.min_gpa ?? s.eligibility_rules?.min_gpa ?? s.min_gpa ?? null,
               deadline: s.deadline ?? null,
               link_checked_at: s.link_checked_at ?? null,
             }))
@@ -195,7 +197,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     <span className="ev-badge ev-badge-success">Live</span>
                   </div>
                   <div className="ev-preview-reason">
-                    {s.min_gpa ? `GPA ≥ ${Number(s.min_gpa).toFixed(1)} required` : 'Open to all AUC schools and majors'}
+                    {s.min_gpa ? `GPA ≥ ${Number(s.min_gpa).toFixed(1)} required. ` : ''}School and major limits may apply.
                   </div>
                   {(s.deadline || s.link_checked_at || s.service_obligation) && (
                     <div className="ev-preview-trust">
