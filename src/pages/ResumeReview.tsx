@@ -164,6 +164,7 @@ export default function ResumeReview() {
   const [review, setReview] = useState<ResumeReviewRow | null>(null);
   const [running, setRunning] = useState(false);
   const [replacing, setReplacing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -272,6 +273,32 @@ export default function ResumeReview() {
     } finally {
       setReplacing(false);
       if (replaceInputRef.current) replaceInputRef.current.value = '';
+    }
+  };
+
+  // Delete the saved review (including the stored resume text) — the
+  // student's own row only. RLS: "Users can delete own resume reviews"
+  // (migration 20261226120000); the user_id filter is belt-and-suspenders
+  // and the returned-row check keeps this honest if the policy is missing.
+  const handleDeleteReview = async () => {
+    if (!review || !user || deleting) return;
+    if (!window.confirm('Delete this saved review? The stored resume text, scores and edits will be removed. Your uploaded resume file stays on your profile.')) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase
+        .from('resume_reviews')
+        .delete()
+        .eq('id', review.id)
+        .eq('user_id', user.id)
+        .select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('no row deleted');
+      setReview(null);
+      toast({ title: 'Review deleted', description: 'The saved review and its stored resume text are gone.' });
+    } catch {
+      toast({ variant: 'destructive', title: "Couldn't delete the review", description: 'Please try again, or email support@elevaid.app and we will delete it for you.' });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -436,7 +463,7 @@ export default function ResumeReview() {
         .rr-note-cat { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ev-ink-faint); }
         .rr-note-comment { font-size: 0.82rem; color: var(--ev-ink); line-height: 1.5; }
 
-        .rr-replace-row { display: flex; justify-content: center; margin-top: 0.75rem; }
+        .rr-replace-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 0.75rem; }
         .rr-replace-btn {
           background: none; border: none; color: var(--ev-ink-faint); font-size: 0.78rem; font-weight: 600;
           cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.6rem;
@@ -736,6 +763,14 @@ export default function ResumeReview() {
                   >
                     {replacing ? <Loader2 size={13} className="animate-spin" /> : <UploadCloud size={13} />}
                     {replacing ? 'Saving your revised resume…' : 'Made the edits? Upload your revised resume'}
+                  </button>
+                  <button
+                    type="button"
+                    className="rr-replace-btn"
+                    onClick={handleDeleteReview}
+                    disabled={running || replacing || deleting}
+                  >
+                    {deleting ? 'Deleting saved review…' : 'Delete saved review and its stored text'}
                   </button>
                 </div>
               )}
