@@ -30,7 +30,7 @@ export default function LegalFooter() {
           <span className="ev-legal-foot-sep" aria-hidden="true">·</span>
           <Link to="/terms">Terms</Link>
           <span className="ev-legal-foot-sep" aria-hidden="true">·</span>
-          <a href="mailto:support@elevaid.pro">support@elevaid.pro</a>
+          <a href="mailto:support@elevaid.app">support@elevaid.app</a>
         </nav>
         <div>© 2026 Elevaid</div>
       </div>
