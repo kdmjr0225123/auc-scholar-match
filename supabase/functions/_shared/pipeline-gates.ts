@@ -76,3 +76,55 @@ export function deadlinePassed(deadline: string | null | undefined, now: Date = 
   if (isNaN(d.getTime())) return false;
   return now.getTime() > d.getTime() + 86_400_000;
 }
+
+/**
+ * Statuses that say "not for bots" or "try later", not "this page is gone".
+ * Sponsors like AIAA and Goldwater return 401/403 to the audit while the page
+ * works in a browser, so these must never take a live award down.
+ */
+export function isInconclusiveStatus(status: number): boolean {
+  return status === 401 || status === 403 || status === 408 || status === 429 || status >= 500;
+}
+
+type LinkCheck = { pass: boolean; reason: string };
+
+/**
+ * link_status for a live row being taken down. Only values allowed by
+ * scholarships_link_status_check: any other value makes the whole update fail
+ * and leaves the row live. A malware hit is recorded in quarantine_reason.
+ */
+export function failedLinkStatus(link: { url_resolves: LinkCheck; no_malware: LinkCheck }): "ok" | "broken" {
+  const malware = !link.no_malware.pass && !link.no_malware.reason.startsWith("Skipped");
+  return malware || !link.url_resolves.pass ? "broken" : "ok";
+}
+
+/** Runs fn over items in batches, starting no new batch once hasTime() is false. */
+export async function takeWithinBudget<T, R>(
+  items: T[],
+  batchSize: number,
+  hasTime: () => boolean,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length && hasTime(); i += batchSize) {
+    out.push(...await Promise.all(items.slice(i, i + batchSize).map(fn)));
+  }
+  return out;
+}
+
+/** Past-deadline rows first, then never-checked, then longest since the last check. */
+export function byAuditPriority(checkedField: string, now: Date = new Date()) {
+  const rank = (row: Record<string, unknown>) => deadlinePassed(row.deadline as string | null, now) ? 0 : 1;
+  const checked = (row: Record<string, unknown>) => {
+    const t = new Date((row[checkedField] as string | null) ?? 0).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  };
+  return (a: Record<string, unknown>, b: Record<string, unknown>) => rank(a) - rank(b) || checked(a) - checked(b);
+}
+
+/** True once a held row has sat through maxAudits completed audits since it was staged. */
+export function holdExpired(createdAt: string | null | undefined, completedAudits: string[], maxAudits: number): boolean {
+  const created = createdAt ? new Date(createdAt).getTime() : NaN;
+  if (Number.isNaN(created)) return false;
+  return completedAudits.filter((t) => new Date(t).getTime() > created).length >= maxAudits;
+}
