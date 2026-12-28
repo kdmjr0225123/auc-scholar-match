@@ -12,6 +12,7 @@ import {
   failedLinkStatus,
   takeWithinBudget,
   byAuditPriority,
+  holdExpired,
 } from "../supabase/functions/_shared/pipeline-gates.ts";
 
 test("dedupe key ignores case and extra whitespace", () => {
@@ -94,4 +95,12 @@ test("audit order: past deadline, never checked, then oldest check", () => {
     { id: "expired", deadline: "2026-12-20", link_checked_at: "2026-12-26T00:00:00Z" },
   ];
   assert.deepEqual(rows.sort(byAuditPriority("link_checked_at", now)).map((r) => r.id), ["expired", "never", "old", "recent"]);
+});
+
+test("held rows expire by completed audits, so an outage does not age them", () => {
+  const audits = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 2).padStart(2, "0")}T11:30:00Z`);
+  assert.ok(holdExpired("2026-12-01T10:50:00Z", audits, 14));
+  assert.ok(!holdExpired("2026-12-01T10:50:00Z", audits.slice(5), 14)); // 5 days down
+  assert.ok(!holdExpired("2026-12-10T10:50:00Z", audits, 14));
+  assert.ok(!holdExpired(null, audits, 14));
 });

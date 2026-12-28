@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
 import { classifyAward, AWARD_PROMPT, type AwardClassification } from "../_shared/ingest-award.ts";
-import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, failedLinkStatus, takeWithinBudget, byAuditPriority } from "../_shared/pipeline-gates.ts";
+import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, failedLinkStatus, takeWithinBudget, byAuditPriority, holdExpired } from "../_shared/pipeline-gates.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
 // rows (deactivate on failure). Live rows are never deleted: deactivation keeps
@@ -13,7 +13,7 @@ const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const HBCU_SCHOOLS = ["morehouse", "spelman", "clark_atlanta", "morris_brown"];
 const MIN_RUNWAY_DAYS = 7; // new listings need at least a week of runway to be worth promoting
-const HOLD_EXPIRY_DAYS = 14; // held rows nobody could resolve in this long are expired
+const HOLD_EXPIRY_AUDITS = 14; // held rows still unresolved after this many completed audits are expired
 const MIN_DESC_LEN = 40;
 const FETCH_TIMEOUT = 12000;
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
@@ -95,13 +95,17 @@ const LEADGEN_BODY = [
   /(car|truck|motorcycle|auto) accident/i, /medical malpractice/i, /workers'? comp(ensation)?/i,
 ];
 
-type CriterionResult = { pass: boolean; reason: string; hold?: boolean };
+type CriterionResult = { pass: boolean; reason: string; hold?: boolean; transient?: boolean };
 type CriteriaMap = Record<string, CriterionResult>;
 const pass = (reason: string): CriterionResult => ({ pass: true, reason });
 const fail = (reason: string): CriterionResult => ({ pass: false, reason });
 // A "hold" failure keeps a staged row in needs_review for an admin to complete
 // (e.g. add a deadline) instead of rejecting a legitimate scholarship.
 const hold = (reason: string): CriterionResult => ({ pass: false, reason, hold: true });
+
+// A failure on our side or a passing outage. Says nothing about the award, so it
+// must never count toward expiring it.
+const holdTransient = (reason: string): CriterionResult => ({ pass: false, reason, hold: true, transient: true });
 
 function testName(name: string | null): CriterionResult {
   if (!name || name.trim().length === 0) return fail("Missing scholarship name");
@@ -214,7 +218,7 @@ async function testLinkInner(url: string | null): Promise<LinkResult> {
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
   try {
     const res = await fetch(url, { method: "GET", redirect: "follow", signal: controller.signal, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 ElevaidAudit/1.1" } });
-    if (res.status >= 400) return { tests: { url_present, not_aggregator, url_resolves: isInconclusiveStatus(res.status) ? hold(`URL returns HTTP ${res.status} -- blocked or temporary, not proof the page is gone`) : fail(`URL returns HTTP ${res.status}`), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "" };
+    if (res.status >= 400) return { tests: { url_present, not_aggregator, url_resolves: isInconclusiveStatus(res.status) ? (res.status === 401 || res.status === 403 ? hold : holdTransient)(`URL returns HTTP ${res.status} -- blocked or temporary, not proof the page is gone`) : fail(`URL returns HTTP ${res.status}`), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "" };
 
     let finalHost = host, finalPath = "", origPath = "/";
     try { const p = new URL(res.url || url); finalHost = p.hostname; finalPath = p.pathname; } catch { /* keep defaults */ }
@@ -238,7 +242,7 @@ async function testLinkInner(url: string | null): Promise<LinkResult> {
   } catch (err) {
     const msg = err instanceof Error && err.name === "AbortError" ? `Request timed out after ${FETCH_TIMEOUT / 1000}s` : `Unreachable: ${String(err)}`;
     // Network blips hold rather than reject; the next run retries.
-    return { tests: { url_present, not_aggregator, url_resolves: hold(msg), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "" };
+    return { tests: { url_present, not_aggregator, url_resolves: holdTransient(msg), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "" };
   } finally {
     // Cleared only after the body is read, so a stalled page can't hang the run.
     clearTimeout(timer);
@@ -318,7 +322,7 @@ ${ELIGIBILITY_PROMPT}
 ${AWARD_PROMPT}`;
 
 async function aiReview(row: { name: string; provider: string; amount: unknown; deadline: unknown; description: string }, url: string, pageText: string, hardStop: number): Promise<{ result: CriterionResult; verdict: AiVerdict | null }> {
-  if (!GROQ_API_KEY) return { result: hold("AI run-through unavailable (GROQ_API_KEY not set) -- not promoted"), verdict: null };
+  if (!GROQ_API_KEY) return { result: holdTransient("AI run-through unavailable (GROQ_API_KEY not set) -- not promoted"), verdict: null };
   const requestBody = JSON.stringify({
     model: GROQ_MODEL,
     temperature: 0,
@@ -329,7 +333,7 @@ async function aiReview(row: { name: string; provider: string; amount: unknown; 
     ],
   });
   const remaining = hardStop - Date.now();
-  if (remaining <= 0) return { result: hold("AI run-through not reached: run time limit -- not promoted"), verdict: null };
+  if (remaining <= 0) return { result: holdTransient("AI run-through not reached: run time limit -- not promoted"), verdict: null };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.min(90_000, remaining));
   try {
@@ -351,7 +355,7 @@ async function aiReview(row: { name: string; provider: string; amount: unknown; 
       await res.body?.cancel();
       await new Promise((r) => setTimeout(r, waitMs));
     }
-    if (!res || !res.ok) return { result: hold(`AI run-through failed (HTTP ${res?.status ?? "no response"}) after retries -- not promoted`), verdict: null };
+    if (!res || !res.ok) return { result: holdTransient(`AI run-through failed (HTTP ${res?.status ?? "no response"}) after retries -- not promoted`), verdict: null };
     const json = await res.json();
     const content = json?.choices?.[0]?.message?.content ?? "";
     const v = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)) as AiVerdict;
@@ -372,7 +376,7 @@ async function aiReview(row: { name: string; provider: string; amount: unknown; 
     if (holdReasons.length) return { result: hold(`AI run-through flagged for review: ${holdReasons.join(", ")}. ${summary}`.trim()), verdict: v };
     return { result: pass(`AI run-through passed (${v.sponsor_type}; open: ${v.open_now}; undergrads: ${v.current_undergrads_eligible}; AUC: ${v.auc_eligible})`), verdict: v };
   } catch (err) {
-    return { result: hold(`AI run-through error: ${err instanceof Error ? err.message : String(err)} -- not promoted`), verdict: null };
+    return { result: holdTransient(`AI run-through error: ${err instanceof Error ? err.message : String(err)} -- not promoted`), verdict: null };
   } finally {
     clearTimeout(timer);
   }
@@ -478,7 +482,7 @@ async function evaluateStaged(s: Record<string, unknown>, students: Record<strin
   return { url, name, criteria, eligibility, award, ...summarize(criteria) };
 }
 
-async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], synthetic: Record<string, unknown>[], supabase: ReturnType<typeof createClient>, hardStop: number) {
+async function auditStaged(s: Record<string, unknown>, students: Record<string, unknown>[], synthetic: Record<string, unknown>[], supabase: ReturnType<typeof createClient>, hardStop: number, completedAudits: string[]) {
   const { url, name, criteria, eligibility, award, passed, hardFail, failures } = await evaluateStaged(s, students, synthetic, hardStop);
   const now = new Date().toISOString();
 
@@ -533,10 +537,11 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
     return { outcome: "rejected" as const, criteria };
   }
   // Fixable gaps (or an unverifiable page): keep for the morning resolver,
-  // unless nobody has been able to resolve it for HOLD_EXPIRY_DAYS.
-  const createdAt = new Date((s.created_at as string) ?? now).getTime();
-  if (Date.now() - createdAt > HOLD_EXPIRY_DAYS * 86_400_000) {
-    await supabase.from("scholarship_staging").update({ status: "expired", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `EXPIRED after ${HOLD_EXPIRY_DAYS} days unresolved: ${failures || "run-through did not complete"}` }).eq("id", s.id);
+  // unless it is still unresolved after HOLD_EXPIRY_AUDITS completed audits.
+  // Days the audit was down do not count against a row.
+  const transient = Object.values(criteria).some((c) => c.transient);
+  if (!transient && holdExpired(s.created_at as string | null, completedAudits, HOLD_EXPIRY_AUDITS)) {
+    await supabase.from("scholarship_staging").update({ status: "expired", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `EXPIRED after ${HOLD_EXPIRY_AUDITS} audits unresolved: ${failures || "run-through did not complete"}` }).eq("id", s.id);
     return { outcome: "expired" as const, criteria };
   }
   await supabase.from("scholarship_staging").update({ status: "needs_review", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `HOLD: ${failures || "pre-publish run-through did not complete"}` }).eq("id", s.id);
@@ -598,7 +603,9 @@ serve(async (req) => {
 
   const { data: stagedRows } = await supabase.from("scholarship_staging").select("*").eq("status", "needs_review");
   const staged = ((stagedRows ?? []) as Record<string, unknown>[]).sort(byAuditPriority("audit_ran_at"));
-  const stagedResults = await runPool(staged, startedAt + STAGED_BUDGET_MS, async (s) => ({ s, r: await auditStaged(s, allStudents, syntheticProfiles, supabase, hardStop) }));
+  const { data: finished } = await supabase.from("audit_sessions").select("ran_at").eq("source", "scheduled").gt("total_tested", 0).order("ran_at", { ascending: false }).limit(60);
+  const completedAudits = ((finished ?? []) as { ran_at: string }[]).map((x) => x.ran_at);
+  const stagedResults = await runPool(staged, startedAt + STAGED_BUDGET_MS, async (s) => ({ s, r: await auditStaged(s, allStudents, syntheticProfiles, supabase, hardStop, completedAudits) }));
 
   const deactivated = liveResults.filter((x) => x.r.deactivated);
   const takedownErrors = liveResults.filter((x) => x.r.takedownError);

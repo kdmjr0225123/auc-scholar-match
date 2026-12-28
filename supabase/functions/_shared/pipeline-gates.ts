@@ -121,3 +121,10 @@ export function byAuditPriority(checkedField: string, now: Date = new Date()) {
   };
   return (a: Record<string, unknown>, b: Record<string, unknown>) => rank(a) - rank(b) || checked(a) - checked(b);
 }
+
+/** True once a held row has sat through maxAudits completed audits since it was staged. */
+export function holdExpired(createdAt: string | null | undefined, completedAudits: string[], maxAudits: number): boolean {
+  const created = createdAt ? new Date(createdAt).getTime() : NaN;
+  if (Number.isNaN(created)) return false;
+  return completedAudits.filter((t) => new Date(t).getTime() > created).length >= maxAudits;
+}
