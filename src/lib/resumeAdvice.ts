@@ -162,3 +162,78 @@ export function reconcileAdviceText(text: string, facts: ResumeFacts): string {
     .join("")
     .trim();
 }
+
+// ---------------------------------------------------------------------------
+// Invented facts
+// ---------------------------------------------------------------------------
+// Asked to add "measurable results", the model makes them up: seen live,
+// "cutting deployment time by 15%" and a GitHub address the student doesn't
+// have. A student who accepts that edit puts a false claim on an application.
+// Suggested text may only use numbers, links and names already on the page;
+// anything the student must supply goes in [brackets].
+
+const NUMBER_WORDS: Record<string, string> = {
+  two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9",
+  ten: "10", eleven: "11", twelve: "12", twenty: "20", thirty: "30", forty: "40", fifty: "50",
+  hundred: "100", hundreds: "100", dozen: "12", dozens: "12", thousand: "1000", thousands: "1000",
+};
+const NUMBER_TOKEN = new RegExp(`\\d+(?:,\\d{3})*(?:\\.\\d+)?|\\b(?:${Object.keys(NUMBER_WORDS).join("|")})\\b`, "gi");
+const LINK_TOKEN = /\b(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|io|org|net|edu|dev|app|me)\b\S*|[\w.+-]+@[\w-]+\.\w+/gi;
+// Labels and headings a suggestion may add without claiming anything.
+const NEUTRAL_NAMES = new Set([
+  "i", "github", "linkedin", "gpa", "portfolio", "education", "experience", "projects", "project",
+  "skills", "summary", "leadership", "activities", "certifications", "awards", "honors", "coursework",
+  "relevant", "technical", "technologies", "tools", "expected", "present",
+]);
+
+function normalizeText(text: string): string {
+  return (text || "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/[\u2018\u2019]/g, "'").replace(/\u00a0|\u202f/g, " ");
+}
+
+function numbersIn(text: string): string[] {
+  return (text.match(NUMBER_TOKEN) || []).map((n) => NUMBER_WORDS[n.toLowerCase()] ?? String(Number(n.replace(/,/g, ""))));
+}
+
+// Capitalized words that aren't just starting a sentence, bullet or line.
+function namesIn(text: string): string[] {
+  const names: string[] = [];
+  for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9+#]*(?:\.[A-Za-z]+)?/g)) {
+    if (!/[A-Z]/.test(m[0])) continue;
+    const before = text.slice(0, m.index).trimEnd();
+    const startsPhrase = before === "" || /[.!?;\u2022\u25cf|\n-]$/.test(before);
+    // Mixed or all caps ("AWS", "JavaScript") is a name wherever it sits.
+    const plainWord = /^[A-Z][a-z]*$/.test(m[0]);
+    if (!(startsPhrase && plainWord)) names.push(m[0].toLowerCase());
+  }
+  return names;
+}
+
+/** True when suggested text states a number, link or name that isn't in the known text. */
+export function inventsFacts(suggestion: string, knownText: string): boolean {
+  const text = normalizeText(suggestion).replace(/\[[^\]]*\]/g, " ");
+  const known = normalizeText(knownText);
+  const knownLower = known.toLowerCase();
+
+  const links = text.match(LINK_TOKEN) || [];
+  if (links.some((l) => !knownLower.includes(l.toLowerCase().replace(/[.,;)]+$/, "")))) return true;
+
+  const prose = text.replace(LINK_TOKEN, " ");
+  const knownNumbers = new Set(numbersIn(known));
+  // "1" is skipped: "1 of 20" and "one of 20" both read as ordinary wording.
+  if (numbersIn(prose).some((n) => n !== "1" && !knownNumbers.has(n))) return true;
+
+  const knownWords = new Set(knownLower.match(/[a-z][a-z0-9+#]*(?:\.[a-z]+)?/g) || []);
+  return namesIn(prose).some((n) => !knownWords.has(n) && !NEUTRAL_NAMES.has(n));
+}
+
+/**
+ * Turns any edit whose suggested text invents a fact into a margin note: the
+ * coach's comment still points at the line, but nothing false is offered.
+ */
+export function removeInventedFacts<T extends AdviceEdit>(edits: T[], knownText: string): T[] {
+  return (edits || []).map((edit) =>
+    edit.replacement && inventsFacts(edit.replacement, knownText)
+      ? { ...edit, type: "note", replacement: "" }
+      : edit,
+  );
+}

@@ -12,6 +12,7 @@ import {
   computeFitScore,
   countWords,
   deriveScholarshipCriteria,
+  dropNeedAdvice,
   enforceNoRewrite,
   findAnchorSpan,
   findStoryOveruse,
@@ -258,4 +259,14 @@ test("guardrail keeps short example phrases and rubric language", () => {
     DRAFT,
   );
   assert.equal(rubric.redactions, 0);
+});
+
+test("resume feedback never faults a resume for financial need", () => {
+  assert.equal(
+    dropNeedAdvice("Your 3.6 GPA and lab work fit well. It lacks any indication of financial need. Adding a need statement will help."),
+    "Your 3.6 GPA and lab work fit well.",
+  );
+  const kept = "You need clearer results in your lab bullets. Your field matches.";
+  assert.equal(dropNeedAdvice(kept), kept);
+  assert.equal(dropNeedAdvice(""), "");
 });

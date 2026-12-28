@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getDocumentProxy } from "https://esm.sh/unpdf@0.12.1";
 import { extractResumeLayoutText } from "../_shared/resume-text.ts";
-import { detectResumeFacts, reconcileAdviceText, reconcileEdits } from "../_shared/resume-advice.ts";
+import { classYearFor } from "../_shared/eligibility.ts";
+import { detectResumeFacts, reconcileAdviceText, reconcileEdits, removeInventedFacts } from "../_shared/resume-advice.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -41,7 +42,7 @@ const GROQ_MODEL = "openai/gpt-oss-120b";
 // rubric_version is stored per row so scoring methodology is versioned and
 // auditable as it evolves, which matters once this is used across schools.
 
-const RUBRIC_VERSION = "1.0";
+const RUBRIC_VERSION = "1.1";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -201,7 +202,7 @@ const REVIEW_SYSTEM_PROMPT = `You are an experienced career coach giving a colle
 You will be given: (1) the student's major, school, class year, and GPA, and (2) the contents of their resume, extracted from a PDF with its original line breaks reconstructed — section headers, job entries, and bullets should each still appear on their own line. Word spacing or a rare misjoined line can still be an extraction artifact, not a real resume problem — never fault the student for that.
 
 RUBRIC (use this, not your own freeform judgment, to decide what's wrong and what's tailored):
-- Bullet quality ("impact"): a strong bullet states an action verb + a concrete task + a measurable result or scope ("Led X, resulting in Y% / $Y / N people/hours"). A bullet that only lists a duty with no outcome is weak — rewrite it, don't just flag it.
+- Bullet quality ("impact"): a strong bullet states an action verb + a concrete task + a measurable result or scope ("Led X, resulting in Y% / $Y / N people/hours"). A bullet that only lists a duty with no outcome is weak — rewrite it around what the student did, and leave a [bracketed question] where the result belongs.
 - ATS readability ("ats_readability"): standard section headers (EDUCATION, EXPERIENCE, PROJECTS, SKILLS, etc.), consistent date formatting, no evidence of tables/columns/graphics described in the text, no walls of unstructured text.
 - Clarity ("clarity"): concise, active voice, no jargon the reader has to decode, no redundant phrasing.
 - Completeness ("completeness"): contact info, education (with GPA if 3.0+), experience/activities, skills, and — for technical majors — a projects section. Missing expected sections should generate an "add" edit, not just a lowered score.
@@ -236,6 +237,12 @@ Return ONLY valid JSON (no markdown fences, no commentary outside the JSON) matc
     }
   ]
 }
+
+NEVER INVENT FACTS. This goes on real applications, and a made-up claim can cost the student the award.
+- A "replacement" may only state what the resume already says. Never add a number, percentage, result, headcount, tool, employer, award or link that isn't on the page.
+- Where the bullet needs a detail only the student knows, put a short question in square brackets: "Built a role-based filter for the scheduling dashboard, [what got faster or easier, and by how much?]".
+- For a missing link or skill, use a bracket too: "GitHub: [your profile link]". Never guess a web address or list tools the student hasn't named.
+- Don't name example metrics in "comment", "summary" or "tailored_note" as if they were the student's results.
 
 Rules for edits:
 - Give between 6 and 14 edits, covering a mix of categories — do not produce only one category.
@@ -351,7 +358,9 @@ serve(async (req: Request) => {
 
     const majorLabel = profile.major || "an undeclared major";
     const schoolLabel = profile.school || "their school";
-    const gradYearLabel = profile.graduation_year ? `Class of ${profile.graduation_year}` : "an unspecified class year";
+    const gradYearLabel = profile.graduation_year
+      ? `${classYearFor(profile.graduation_year)} (Class of ${profile.graduation_year})`
+      : "an unspecified class year";
     const gpaLabel = profile.gpa != null ? Number(profile.gpa).toFixed(1) : "an unspecified GPA";
     const studentContext = `Student context: ${majorLabel} major at ${schoolLabel}, ${gradYearLabel}, GPA ${gpaLabel}.`;
 
@@ -507,13 +516,15 @@ serve(async (req: Request) => {
     // detected on the page. The verified-facts panel and the coach's
     // notes must not contradict each other.
     const resumeFacts = detectResumeFacts(submittedText);
-    const edits = reconcileEdits(anchoredEdits, resumeFacts);
+    const reconciledEdits = reconcileEdits(anchoredEdits, resumeFacts);
+    // The student's own GPA is the one fact we know that may not be on the page.
+    const edits = removeInventedFacts(reconciledEdits, `${submittedText}\nGPA ${gpaLabel}`);
 
     const checks: DeterministicChecks = {
       ...deterministicChecks,
       anchors_verified: anchorsVerified,
       anchors_total: anchorsTotal,
-      edits_dropped_stale: anchoredEdits.length - edits.length,
+      edits_dropped_stale: anchoredEdits.length - reconciledEdits.length,
     };
 
     const summary = reconcileAdviceText(String(parsed.summary || "").slice(0, 500), resumeFacts);
