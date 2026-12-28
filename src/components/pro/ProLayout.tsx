@@ -64,8 +64,8 @@ function ProGate() {
       </p>
       <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>
         Right now Pro is free for our founding cohort of 25 AUC students while we
-        prove it works, and we're partnering with AUC offices to sponsor it for
-        all students. Elevaid itself stays free, always — your matches, deadlines,
+        prove it works. Our goal is school sponsorship so Pro stays free for
+        students — no school sponsors it yet. Elevaid itself stays free, always — your matches, deadlines,
         and tracking aren't going anywhere.
       </p>
       <Link to={`/dashboard${pv}`}><button className="ev-btn ev-btn-primary">Back to my matches</button></Link>

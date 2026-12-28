@@ -258,10 +258,10 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <div className="ev-split-grid">
               <div className="ev-split-card ev-split-free">
                 <div className="ev-split-label">Elevaid — free, always</div>
-                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, reminders, and application tracking are free for AUC students. Your data is not sold.</p>
+                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, and application tracking are free for AUC students. Your data is not sold.</p>
                 <ul>
                   <li>Matches checked requirement by requirement</li>
-                  <li>Due dates and deadline reminders</li>
+                  <li>Due dates and days left on your matches</li>
                   <li>Apply links direct to the sponsor</li>
                   <li>Track what you applied for and won</li>
                 </ul>
