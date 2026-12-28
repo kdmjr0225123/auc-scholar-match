@@ -24,9 +24,9 @@ const CONCURRENCY = 5;
 
 // The platform kills the function at about 150s, which used to lose the whole
 // run record (2026-12-15 to 12-18). Stop starting work early enough to log.
-const LIVE_BUDGET_MS = 65_000;
-const STAGED_BUDGET_MS = 95_000;
-const HARD_STOP_MS = 130_000; // no AI call may run past this
+const LIVE_BUDGET_MS = 60_000;
+const STAGED_BUDGET_MS = 85_000;
+const HARD_STOP_MS = 108_000; // no AI call may run past this; pg_cron stops waiting at 120s
 
 const AGGREGATOR_DOMAINS = [
   "scholarships360.org", "scholarships.com", "niche.com", "unigo.com", "cappex.com",
