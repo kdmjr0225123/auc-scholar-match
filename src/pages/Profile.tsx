@@ -194,6 +194,7 @@ export default function Profile() {
         .pr-bg { padding-bottom: 3rem; }
         .pr-header { padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1.5rem 1rem; display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid var(--ev-border); transition: border-color 0.25s ease; }
         .pr-school-tag { font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--ev-radius-full); letter-spacing: 0; }
+        @media (max-width: 359px) { .pr-school-tag { display: none; } .pr-header { padding-left: 1rem; padding-right: 1rem; } }
         .pr-back { background: none; border: none; color: var(--ev-text-muted); cursor: pointer; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; min-height: 44px; }
         .pr-back:hover { color: #fff; }
         .pr-title { display: inline-flex; align-items: center; gap: 0.6rem; white-space: nowrap; font-family: var(--ev-font-display); font-size: 1.05rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; }

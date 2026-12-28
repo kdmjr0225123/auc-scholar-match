@@ -468,6 +468,7 @@ export default function Dashboard() {
     <>
       <style>{`
         .dash-nav { padding: 0 1.5rem; padding-top: env(safe-area-inset-top, 0px); height: auto; min-height: 62px; border-bottom-width: 2px; transition: border-color 0.25s ease; }
+        @media (max-width: 359px) { .dash-nav .pro-tag { display: none; } }
         .dash-nav-r { display: flex; align-items: center; gap: 0.4rem; }
         .dash-wordmark { font-style: normal; font-weight: 700; color: var(--ev-ink); }
 
