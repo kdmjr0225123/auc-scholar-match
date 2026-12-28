@@ -39,3 +39,15 @@ export function awardPeriodLabel(s: AwardLike): string {
     default: return '';
   }
 }
+
+/** Card amount. Awards that vary say "Up to", so the top figure never reads as a promise. */
+export function awardAmountText(s: AwardLike): string {
+  if (s.award_amount == null) return 'Amount varies';
+  const amount = `$${Number(s.award_amount).toLocaleString('en-US')}`;
+  const classified = !!s.award_period && s.award_period !== 'unknown';
+  // Classified with a max but no stated min is how "up to $X" is stored.
+  const varies = s.amount_min != null
+    ? Number(s.amount_min) < Number(s.award_amount)
+    : classified && s.amount_max != null;
+  return varies ? `Up to ${amount}` : amount;
+}

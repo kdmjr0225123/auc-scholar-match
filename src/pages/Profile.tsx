@@ -9,6 +9,8 @@ import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME, getSchoolTheme } from '@/lib/schoolTheme';
 import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
+import { formatGpa, parseGpa } from '@/lib/gpa';
+import { GpaInput } from '@/components/GpaInput';
 
 const RESUME_MAX_BYTES = 8 * 1024 * 1024; // 8MB
 const RESUME_ACCEPT_EXT = ['pdf', 'doc', 'docx'];
@@ -31,7 +33,7 @@ export default function Profile() {
   const [majorSearch, setMajorSearch] = useState('');
   const [savedMajor, setSavedMajor] = useState('');
   const [form, setForm] = useState({
-    first_name: '', last_name: '', school: '', major: '', graduation_year: '', gpa: '3.0',
+    first_name: '', last_name: '', school: '', major: '', graduation_year: '', gpa: '',
   });
   const [resumePath, setResumePath] = useState<string | null>(null);
   const [resumeBusy, setResumeBusy] = useState(false);
@@ -52,7 +54,7 @@ export default function Profile() {
           school: data.school || '',
           major: data.major || '',
           graduation_year: data.graduation_year?.toString() || '',
-          gpa: data.gpa?.toString() || '3.0',
+          gpa: data.gpa == null ? '' : formatGpa(data.gpa),
         });
         setSavedMajor(data.major || '');
         setResumePath(data.resume_url || null);
@@ -145,6 +147,11 @@ export default function Profile() {
 
   const handleSave = async () => {
     if (!user) return;
+    const gpa = parseGpa(form.gpa);
+    if (gpa === null) {
+      toast({ variant: 'destructive', title: 'Check your GPA', description: 'Enter a GPA from 0 to 4.0, like 3.25.' });
+      return;
+    }
     setSaving(true);
     try {
       const { error } = await supabase
@@ -155,7 +162,7 @@ export default function Profile() {
           school: form.school as 'morehouse' | 'spelman' | 'clark_atlanta' | 'morris_brown',
           major: form.major,
           graduation_year: parseInt(form.graduation_year),
-          gpa: parseFloat(form.gpa),
+          gpa,
         })
         .eq('user_id', user.id);
       if (error) throw error;
@@ -215,9 +222,6 @@ export default function Profile() {
         .pr-year-label { font-size: 0.88rem; font-weight: 600; color: #fff; }
         .pr-year-check { width: 18px; height: 18px; border-radius: 50%; background: var(--ev-surface-2); border: 1.5px solid var(--ev-border); display: flex; align-items: center; justify-content: center; }
         .pr-year-btn.selected .pr-year-check { background: var(--ev-gold); border-color: var(--ev-gold); }
-        .pr-gpa-display { text-align: center; margin: 0.5rem 0 1rem; }
-        .pr-gpa-number { font-family: var(--ev-font-display); font-size: 2.75rem; font-weight: 700; color: var(--ev-gold); letter-spacing: -0.03em; line-height: 1; }
-        .pr-gpa-sub { font-size: 0.75rem; color: var(--ev-text-faint); margin-top: 0.25rem; }
 
         .pr-resume-hint { font-size: 0.78rem; color: var(--ev-text-faint); line-height: 1.5; }
         .pr-resume-drop {
@@ -353,17 +357,7 @@ export default function Profile() {
 
           <div className="pr-section">
             <div className="ev-label">GPA</div>
-            <div className="pr-gpa-display">
-              <div className="pr-gpa-number">{parseFloat(form.gpa).toFixed(1)}</div>
-              <div className="pr-gpa-sub">out of 4.0</div>
-            </div>
-            <label className="sr-only" htmlFor="p-gpa">GPA</label>
-            <div style={{ padding: '0 0.5rem' }}>
-              <input id="p-gpa" type="range" min="0" max="40" step="1" value={Math.round(parseFloat(form.gpa) * 10)} onChange={e => setForm(f => ({ ...f, gpa: (parseInt(e.target.value) / 10).toFixed(1) }))} style={{ width: '100%', accentColor: 'var(--ev-gold)', height: '4px', cursor: 'pointer' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
-                {['0.0', '1.0', '2.0', '3.0', '4.0'].map(v => <span key={v} style={{ fontSize: '0.7rem', color: 'var(--ev-text-faint)' }}>{v}</span>)}
-              </div>
-            </div>
+            <GpaInput id="p-gpa" value={form.gpa} onChange={gpa => setForm(f => ({ ...f, gpa }))} />
           </div>
 
           <hr className="ev-divider-dark" />
@@ -371,7 +365,7 @@ export default function Profile() {
           <div className="pr-section">
             <div className="ev-label">Resume</div>
             <div className="pr-resume-hint">
-              Keep one resume on file so you don't have to attach it every time you apply. Resume review reads this file too.
+              Keep one resume on file so you don't have to attach it every time you apply. Resume review reads this file too, if it's a PDF.
             </div>
             <input
               ref={resumeInputRef}
@@ -402,7 +396,7 @@ export default function Profile() {
               <label htmlFor="p-resume" className="pr-resume-drop">
                 {resumeBusy ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--ev-gold)' }} /> : <Upload size={20} style={{ color: 'var(--ev-gold)' }} />}
                 <div className="pr-resume-drop-label">{resumeBusy ? 'Uploading…' : 'Upload your resume'}</div>
-                <div className="pr-resume-drop-sub">PDF, DOC, or DOCX — up to 8MB</div>
+                <div className="pr-resume-drop-sub">PDF works with resume review. DOC and DOCX also save. Up to 8MB.</div>
               </label>
             )}
           </div>

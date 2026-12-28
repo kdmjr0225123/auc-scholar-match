@@ -7,7 +7,8 @@ import { formatDate, formatDeadline } from '@/lib/dates';
 import MatchPreview from '@/components/MatchPreview';
 import { SCHOOL_PAGES, type SchoolPage } from '@/lib/schoolPages';
 import { usePageMeta } from '@/lib/usePageMeta';
-import { awardPeriodLabel } from '@/lib/awardValue';
+import { awardAmountText, awardPeriodLabel } from '@/lib/awardValue';
+import { formatGpa } from '@/lib/gpa';
 import {
   heroProof,
   statHeroValue,
@@ -38,6 +39,8 @@ interface PreviewScholarship {
   name: string;
   award_amount: number;
   award_period: string | null;
+  amount_min: number | null;
+  amount_max: number | null;
   service_obligation: boolean | null;
   min_gpa: number | null;
   deadline: string | null;
@@ -72,7 +75,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         (supabase as any).rpc('headline_stats'),
         (supabase as any)
           .from('scholarships')
-          .select('name, award_amount, award_period, amount_min, recipient_type, service_obligation, deadline, link_checked_at, min_gpa, eligibility_rules(min_gpa, enrollment_level)')
+          .select('name, award_amount, award_period, amount_min, amount_max, recipient_type, service_obligation, deadline, link_checked_at, min_gpa, eligibility_rules(min_gpa, enrollment_level)')
           .eq('is_active', true)
           .in('recipient_type', ['student', 'both'])
           .neq('award_period', 'unknown')
@@ -99,6 +102,8 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               name: s.name,
               award_amount: s.award_amount,
               award_period: s.award_period ?? null,
+              amount_min: s.amount_min ?? null,
+              amount_max: s.amount_max ?? null,
               service_obligation: s.service_obligation ?? null,
               // Signed-out visitors can't read eligibility_rules, so fall back to
               // the GPA stored on the scholarship itself.
@@ -193,11 +198,11 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 <div className="ev-card-dark ev-preview-card" key={s.name}>
                   <div className="ev-preview-name">{s.name}</div>
                   <div className="ev-preview-row">
-                    <span className="ev-preview-amt">${s.award_amount.toLocaleString()}<span className="ev-preview-period">{awardPeriodLabel(s)}</span></span>
+                    <span className="ev-preview-amt">{awardAmountText(s)}<span className="ev-preview-period">{awardPeriodLabel(s)}</span></span>
                     <span className="ev-badge ev-badge-success">Live</span>
                   </div>
                   <div className="ev-preview-reason">
-                    {s.min_gpa ? `GPA ≥ ${Number(s.min_gpa).toFixed(1)} required. ` : ''}School and major limits may apply.
+                    {s.min_gpa ? `GPA ≥ ${formatGpa(s.min_gpa)} required. ` : ''}School and major limits may apply.
                   </div>
                   {(s.deadline || s.link_checked_at || s.service_obligation) && (
                     <div className="ev-preview-trust">
@@ -295,7 +300,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               {[
                 ['Listings', 'Verified live, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
                 ['Where Apply goes', 'Directly to the scholarship sponsor', 'Through layers of aggregator and lead-gen pages'],
-                ['Your data', 'Never sold. Used for matching only', 'Often shared with colleges and marketers'],
+                ['Your data', 'Never sold, and never shared with colleges or marketers', 'Often shared with colleges and marketers'],
                 ['Matching', 'AUC-only: your school, GPA, and major checked requirement by requirement', 'Generic filters for every student everywhere'],
                 ['Application help', 'Pro coaches your resume and essays — it never writes for you', 'Sweepstakes entries and generic tips'],
                 ['Price for students', 'Free, always. Pro is free during the pilot; school sponsorship is the goal', 'Free to browse, often supported by sharing student information'],
@@ -333,8 +338,8 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               <div className="ev-founding-title">The founding cohort is forming.</div>
               <p className="ev-founding-body">
                 Twenty-five AUC students get Pro free for the pilot term and a numbered
-                founding badge. Invites are invite-based while the pilot runs, and they go
-                out to account holders first — create your account to see your matches today.
+                founding badge. Membership is by invitation while the pilot runs. You don't need an invite
+                to use Elevaid: create your account and see your matches today.
                 {schoolPage ? ` ${schoolPage.foundingLine}` : ''}
               </p>
             </div>
@@ -363,7 +368,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </div>
-          <div className="ev-foot-copy">Built in the Atlanta University Center · © 2026 Elevaid</div>
+          <div className="ev-foot-copy">Built in the Atlanta University Center · © {new Date().getFullYear()} Elevaid</div>
         </div>
     </div>
   );

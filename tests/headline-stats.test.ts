@@ -14,7 +14,7 @@ const stats = { totalPerYear: 335303, classifiedCount: 59, activeCount: 68 };
 
 test("dollar total always pairs with classified count, never active", () => {
   assert.match(heroProof(stats), /\$335,303/);
-  assert.match(heroProof(stats), /across 59 scholarships/);
+  assert.match(heroProof(stats), /across 59 scholarships and paid summer programs/);
   assert.doesNotMatch(heroProof(stats), /68/);
   assert.match(statHeroLabel(stats), /59 amount-verified/);
   assert.doesNotMatch(statHeroLabel(stats), /68/);

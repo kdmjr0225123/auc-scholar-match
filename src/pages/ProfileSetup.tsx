@@ -9,6 +9,8 @@ import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
+import { parseGpa } from '@/lib/gpa';
+import { GpaInput } from '@/components/GpaInput';
 
 const SCHOOLS = Object.values(SCHOOL_THEME);
 
@@ -27,8 +29,12 @@ export default function ProfileSetup() {
   const pv = previewSuffix(useLocation().search);
   const { toast } = useToast();
   const [step, setStep] = useState(0);
+  // Sign-up already asked for the name, so start from that. The first step
+  // stays, to confirm it.
   const [form, setForm] = useState({
-    first_name: '', last_name: '', school: '', major: '', graduation_year: '', gpa: '3.0',
+    first_name: String(user?.user_metadata?.first_name ?? ''),
+    last_name: String(user?.user_metadata?.last_name ?? ''),
+    school: '', major: '', graduation_year: '', gpa: '',
   });
   const [majorSearch, setMajorSearch] = useState('');
 
@@ -51,6 +57,8 @@ export default function ProfileSetup() {
   };
 
   const handleSubmit = async () => {
+    const gpa = parseGpa(form.gpa);
+    if (gpa === null) return;
     if (!user) {
       toast({ variant: 'destructive', title: 'Session expired', description: 'Please sign in again.' });
       navigate('/auth');
@@ -69,7 +77,7 @@ export default function ProfileSetup() {
         school: form.school as 'morehouse' | 'spelman' | 'clark_atlanta' | 'morris_brown',
         major: form.major,
         graduation_year: parseInt(form.graduation_year),
-        gpa: parseFloat(form.gpa),
+        gpa,
       };
 
       const { error: insertError } = await supabase
@@ -250,33 +258,12 @@ export default function ProfileSetup() {
         {currentStep === 'gpa' && (
           <div className="ob-content" key="gpa">
             <div className="ob-question">What's your <em>GPA?</em></div>
-            <div className="ob-sub">Slide to your exact GPA.</div>
-
-            <div style={{ textAlign: 'center', margin: '1.5rem 0' }}>
-              <div style={{ fontFamily: "var(--ev-font-display)", fontSize: '3.5rem', fontWeight: 700, color: 'var(--ev-gold)', letterSpacing: '-0.03em', lineHeight: 1 }}>{parseFloat(form.gpa).toFixed(1)}</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--ev-text-faint)', marginTop: '0.35rem' }}>out of 4.0</div>
+            <div className="ob-sub">Some awards have exact cutoffs, so enter both decimals.</div>
+            <div style={{ marginBottom: '2rem' }}>
+              <GpaInput id="gpa" value={form.gpa} onChange={gpa => setForm(f => ({ ...f, gpa }))} autoFocus />
             </div>
 
-            <div style={{ padding: '0 0.5rem', marginBottom: '2rem' }}>
-              <label className="sr-only" htmlFor="gpa-slider">GPA</label>
-              <input
-                id="gpa-slider"
-                type="range"
-                min="0"
-                max="40"
-                step="1"
-                value={Math.round(parseFloat(form.gpa) * 10)}
-                onChange={e => setForm(f => ({ ...f, gpa: (parseInt(e.target.value) / 10).toFixed(1) }))}
-                style={{ width: '100%', accentColor: 'var(--ev-gold)', height: '4px', cursor: 'pointer' }}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
-                {['0.0', '1.0', '2.0', '3.0', '4.0'].map(v => (
-                  <span key={v} style={{ fontSize: '0.7rem', color: 'var(--ev-text-faint)' }}>{v}</span>
-                ))}
-              </div>
-            </div>
-
-            <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '1rem' }} onClick={handleSubmit}>
+            <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '1rem' }} onClick={handleSubmit} disabled={parseGpa(form.gpa) === null}>
               Find my scholarships
             </button>
           </div>
