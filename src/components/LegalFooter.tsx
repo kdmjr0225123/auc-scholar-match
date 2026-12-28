@@ -32,7 +32,7 @@ export default function LegalFooter() {
           <span className="ev-legal-foot-sep" aria-hidden="true">·</span>
           <a href="mailto:support@elevaid.app">support@elevaid.app</a>
         </nav>
-        <div>© 2026 Elevaid</div>
+        <div>© {new Date().getFullYear()} Elevaid</div>
       </div>
     </footer>
   );

@@ -139,6 +139,12 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Keep the second decimal when it matters: 3.25 stays 3.25, not 3.3. */
+function fmtGpa(n: number): string {
+  const two = n.toFixed(2);
+  return two.endsWith("0") ? n.toFixed(1) : two;
+}
+
 function parseYears(v: string | string[] | null | undefined): ClassYear[] {
   const raw = Array.isArray(v) ? v : (v ?? "").split(",");
   const years = raw.map((s) => String(s).trim().toLowerCase()).filter((s): s is ClassYear => (ALL_YEARS as string[]).includes(s));
@@ -210,9 +216,9 @@ export function checkEligibility(
   const minGpa = minCandidates.length ? Math.max(...minCandidates) : null;
   const maxGpa = num(rules.max_gpa);
   if (gpa !== null && (minGpa !== null || maxGpa !== null)) {
-    if (minGpa !== null && gpa < minGpa) fail.push(`Requires ${minGpa.toFixed(1)} GPA`);
-    else if (maxGpa !== null && gpa > maxGpa) fail.push(`GPA above ${maxGpa.toFixed(1)} limit`);
-    else { if (minGpa !== null) pass.push(`GPA ${gpa.toFixed(1)} meets ${minGpa.toFixed(1)} minimum`); score += 10; }
+    if (minGpa !== null && gpa < minGpa) fail.push(`Requires ${fmtGpa(minGpa)} GPA`);
+    else if (maxGpa !== null && gpa > maxGpa) fail.push(`GPA above ${fmtGpa(maxGpa)} limit`);
+    else { if (minGpa !== null) pass.push(`GPA ${fmtGpa(gpa)} meets ${fmtGpa(minGpa)} minimum`); score += 10; }
   }
 
   // Exact major list (legacy) and field-of-study families

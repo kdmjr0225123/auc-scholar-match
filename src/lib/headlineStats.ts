@@ -16,7 +16,7 @@ export const HERO_PROOF_FALLBACK =
 
 export function heroProof(stats: HeadlineStats | null): string {
   if (!stats || stats.totalPerYear <= 0) return HERO_PROOF_FALLBACK;
-  return `$${Math.round(stats.totalPerYear).toLocaleString()} in verified student awards open now across ${stats.classifiedCount} scholarships · Free always for students`;
+  return `$${Math.round(stats.totalPerYear).toLocaleString()} in verified student awards open now across ${stats.classifiedCount} scholarships and paid summer programs · Free always for students`;
 }
 
 /** Null while loading — caller renders a skeleton, never a dash. */

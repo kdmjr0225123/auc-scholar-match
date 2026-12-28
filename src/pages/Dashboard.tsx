@@ -9,7 +9,8 @@ import { GraduationCap, Calendar, ExternalLink, ChevronDown, ChevronUp, ChevronR
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO, isValid } from 'date-fns';
 import { getSchoolTheme } from '@/lib/schoolTheme';
 import { checkEligibility } from '@/lib/eligibility';
-import { awardPerYearValue, awardPeriodLabel } from '@/lib/awardValue';
+import { awardAmountText, awardPerYearValue, awardPeriodLabel } from '@/lib/awardValue';
+import { formatGpa } from '@/lib/gpa';
 import { formatDeadline } from '@/lib/dates';
 import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
@@ -136,9 +137,11 @@ export default function Dashboard() {
   // best fit; the "Start here" strip shows only until the first marked
   // application, and stays hidden entirely when no quick wins exist
   // (e.g. apply_type coverage is thin) rather than relaxing the bar.
-  const sortedOpen = sortMatches(openMatches, sortMode);
   const quickWins = selectQuickWins(openMatches);
   const showStrip = quickWins.length > 0 && applied.length === 0;
+  // A card in the strip isn't repeated in the list under it.
+  const inStrip = new Set(showStrip ? quickWins.map(m => m.id) : []);
+  const sortedOpen = sortMatches(openMatches.filter(m => !inStrip.has(m.id)), sortMode);
 
   useEffect(() => {
     if (user) loadData();
@@ -191,7 +194,13 @@ export default function Dashboard() {
         .from('scholarships').select('*, eligibility_rules (*)').eq('is_active', true);
       if (scholarshipsError) throw scholarshipsError;
 
-      const matches = calculateMatches(profileData as StudentProfile, scholarshipsData || []);
+      // The daily check takes closed listings down the next morning. Until it
+      // runs, don't offer or count anything whose deadline has passed.
+      const stillOpen = (scholarshipsData || []).filter((s: any) => {
+        const due = parseDate(s.deadline);
+        return !due || differenceInCalendarDays(due, new Date()) >= 0;
+      });
+      const matches = calculateMatches(profileData as StudentProfile, stillOpen);
       setMatched(matches);
       track('matches_viewed', {
         school: (profileData as StudentProfile).school,
@@ -395,7 +404,7 @@ export default function Dashboard() {
       >
         <div className="dc-name">{s.name}</div>
         <div className="dc-provider">{s.provider}</div>
-        <div className="dc-amt">${s.award_amount?.toLocaleString()}{awardPeriodLabel(s)}</div>
+        <div className="dc-amt">{awardAmountText(s)}{awardPeriodLabel(s)}</div>
         {(s.labels.length > 0 || s.service_obligation) && (
           <div className="dc-labels">
             {s.labels.map(l => <span key={l} className="dc-label">{l}</span>)}
@@ -706,7 +715,7 @@ export default function Dashboard() {
                 <div className="rev-stat-l">May qualify</div>
               </div>
               <div>
-                <div className="rev-stat-n">{profile?.gpa.toFixed(1)}</div>
+                <div className="rev-stat-n">{profile && formatGpa(profile.gpa)}</div>
                 <div className="rev-stat-l">Your GPA</div>
               </div>
             </div>
@@ -780,7 +789,7 @@ export default function Dashboard() {
                 <p>Try updating your profile — we add new scholarships regularly.</p>
                 <Link to={`/profile${pv}`} className="ev-btn ev-btn-dark">Update profile</Link>
               </div>
-            ) : openMatches.length === 0 ? (
+            ) : openMatches.length === 0 && mayMatches.length === 0 ? (
               <div className="dash-empty">
                 <h3>You're all caught up</h3>
                 <p>You've applied to every scholarship you match with right now. Check the Applied tab, or check back — we add new scholarships regularly.</p>
@@ -797,37 +806,41 @@ export default function Dashboard() {
                     </div>
                   </div>
                 )}
-                <div className="dash-sort-row">
-                  <div className="dash-section-label">
-                    {theme
-                      ? <>Your <span style={{ color: theme.deep }}>{theme.short}</span> matches</>
-                      : 'Your matches'}
-                    {sortMode === 'quick'
-                      ? ' — quickest applications first'
-                      : sortMode === 'deadline'
-                        ? ' — soonest deadline first'
-                        : ' — sorted by best fit'}
-                  </div>
-                  <div className="dash-sort" role="group" aria-label="Sort your matches">
-                    {([['fit', 'Best fit'], ['quick', 'Quick wins'], ['deadline', 'Deadline']] as [SortMode, string][]).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={`dash-sort-btn${sortMode === mode ? ' active' : ''}`}
-                        aria-pressed={sortMode === mode}
-                        onClick={() => {
-                          if (mode !== sortMode) track('matches_sorted', { mode });
-                          setSortMode(mode);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="dash-grid">
-                  {sortedOpen.map(renderCard)}
-                </div>
+                {sortedOpen.length > 0 && (
+                  <>
+                    <div className="dash-sort-row">
+                      <div className="dash-section-label">
+                        {theme
+                          ? <>Your <span style={{ color: theme.deep }}>{theme.short}</span> matches</>
+                          : 'Your matches'}
+                        {sortMode === 'quick'
+                          ? ' — quickest applications first'
+                          : sortMode === 'deadline'
+                            ? ' — soonest deadline first'
+                            : ' — sorted by best fit'}
+                      </div>
+                      <div className="dash-sort" role="group" aria-label="Sort your matches">
+                        {([['fit', 'Best fit'], ['quick', 'Quick wins'], ['deadline', 'Deadline']] as [SortMode, string][]).map(([mode, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            className={`dash-sort-btn${sortMode === mode ? ' active' : ''}`}
+                            aria-pressed={sortMode === mode}
+                            onClick={() => {
+                              if (mode !== sortMode) track('matches_sorted', { mode });
+                              setSortMode(mode);
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="dash-grid">
+                      {sortedOpen.map(renderCard)}
+                    </div>
+                  </>
+                )}
                 {mayMatches.length > 0 && (
                   <>
                     <div className="dash-section-label" style={{marginTop:'1.75rem'}}>You may qualify — check the requirements</div>
@@ -859,7 +872,7 @@ export default function Dashboard() {
                       <div className="dc-applied-badge"><CheckCircle2 size={13} /> Applied</div>
                     </div>
                     <div className="dc-provider">{a.scholarship.provider}</div>
-                    <div className="dc-amt">${a.scholarship.award_amount?.toLocaleString()}{awardPeriodLabel(a.scholarship)}</div>
+                    <div className="dc-amt">{awardAmountText(a.scholarship)}{awardPeriodLabel(a.scholarship)}</div>
                     <div className="dc-trust">
                       <div className="dc-trust-line"><Calendar size={12} /> {formatDue(a.scholarship.deadline)}</div>
                       <div className="dc-trust-line"><CheckCircle2 size={12} /> Applied {formatShortDate(parseDate(a.appliedAt) ?? new Date(a.appliedAt))}</div>
@@ -868,15 +881,16 @@ export default function Dashboard() {
                       const outcome = outcomes.get(a.scholarship.id);
                       const deadline = parseDate(a.scholarship.deadline);
                       const pastDeadline = deadline !== null && differenceInCalendarDays(deadline, new Date()) < 0;
-                      if (outcome) {
+                      // "Still waiting" isn't an ending: keep asking until there is one.
+                      const waiting = outcome?.outcome === 'no_response';
+                      if (outcome && !waiting) {
                         return (
                           <div className="dc-outcome">
                             <div className="dc-outcome-done">
                               <CheckCircle2 size={13} />
                               {outcome.outcome === 'won' ? <>Won <span className="amt">${Number(outcome.award_amount_snapshot ?? 0).toLocaleString()}</span></>
                                 : outcome.outcome === 'lost' ? "Didn't get it"
-                                : outcome.outcome === 'waitlisted' ? 'Waitlisted'
-                                : 'Still waiting'}
+                                : 'Waitlisted'}
                             </div>
                           </div>
                         );
@@ -885,7 +899,7 @@ export default function Dashboard() {
                       const busy = outcomeBusyId === a.scholarship.id;
                       return (
                         <div className="dc-outcome">
-                          <div className="dc-outcome-q">How did this one go?</div>
+                          <div className="dc-outcome-q">{waiting ? 'Still waiting. Heard back yet?' : 'How did this one go?'}</div>
                           <div className="dc-outcome-actions">
                             <button type="button" className="dc-outcome-btn won" disabled={busy}
                               onClick={() => { setWonDraftId(a.scholarship.id); setWonAmount(String(a.scholarship.award_amount ?? '')); }}>
@@ -893,8 +907,10 @@ export default function Dashboard() {
                             </button>
                             <button type="button" className="dc-outcome-btn" disabled={busy}
                               onClick={() => handleReportOutcome(a.scholarship, 'lost')}>Didn't get it</button>
-                            <button type="button" className="dc-outcome-btn" disabled={busy}
-                              onClick={() => handleReportOutcome(a.scholarship, 'no_response')}>Still waiting</button>
+                            {!waiting && (
+                              <button type="button" className="dc-outcome-btn" disabled={busy}
+                                onClick={() => handleReportOutcome(a.scholarship, 'no_response')}>Still waiting</button>
+                            )}
                           </div>
                           {wonDraftId === a.scholarship.id && (
                             <div className="dc-outcome-amount">
