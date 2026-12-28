@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { checkEligibility } from '@/lib/eligibility';
 import { countWords } from '@/lib/proCoaching';
 import { ProLayout } from '@/components/pro/ProLayout';
+import { nextStepFor } from '@/lib/proNextStep';
 import { previewSuffix } from '@/lib/preview';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/analytics';
@@ -23,7 +24,7 @@ interface LatestReview {
   fit_score: number;
   // On the latest review row, flags are the still-open set (ResumeStrengthen
   // renders them as "What to fix"); improvement.resolved_flags is separate.
-  flags: unknown[] | null;
+  flags: { impact: 'high' | 'medium' | 'low' }[] | null;
   improvement: { fit_from: number; fit_to: number; resolved_flags: string[] } | null;
 }
 
@@ -70,8 +71,10 @@ function ProHubContent() {
   const [critiques, setCritiques] = useState<Map<string, CritiqueSummary>>(new Map());
   const [draftCounts, setDraftCounts] = useState<Map<string, number>>(new Map());
   const [filter, setFilter] = useState('');
+  const [showAll, setShowAll] = useState(false);
 
-  const [newEssayFor, setNewEssayFor] = useState<string | null>(params.get('essayFor'));
+  const [newEssayFor, setNewEssayFor] = useState<string | null>(null);
+  const essayForParam = params.get('essayFor');
   const [essayTitle, setEssayTitle] = useState('');
   const [essayPrompt, setEssayPrompt] = useState('');
   const [essayLimit, setEssayLimit] = useState('');
@@ -132,6 +135,14 @@ function ProHubContent() {
         opts.sort((a, b) => Number(b.applied) - Number(a.applied) || b.matchScore - a.matchScore || Number(b.award_amount ?? 0) - Number(a.award_amount ?? 0));
         setOptions(opts);
 
+        // Arriving from ?essayFor=<id>: open the form filled in, like a click would.
+        const linked = opts.find(o => o.id === essayForParam);
+        if (linked) {
+          setNewEssayFor(linked.id);
+          setEssayTitle(`${linked.name} essay`);
+          setTimeout(() => document.getElementById('new-essay')?.scrollIntoView({ block: 'start' }), 100);
+        }
+
         setEssays((essaysRes.data ?? []).map((e: Essay & { scholarships: { name: string } | null }) => ({ ...e, scholarship_name: e.scholarships?.name ?? null })));
         setStories((storiesRes.data ?? []) as StudentStory[]);
       } catch (err) {
@@ -140,13 +151,7 @@ function ProHubContent() {
         setLoading(false);
       }
     })();
-  }, [user, toast]);
-
-  const visible = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    const list = q ? options.filter(o => `${o.name} ${o.provider}`.toLowerCase().includes(q)) : options;
-    return list.slice(0, 12);
-  }, [options, filter]);
+  }, [user, toast, essayForParam]);
 
   const inProgress = useMemo(() => {
     const ids = new Set<string>();
@@ -165,21 +170,32 @@ function ProHubContent() {
       .sort((a, b) => deadlineKey(a.scholarship).localeCompare(deadlineKey(b.scholarship)));
   }, [options, essays, latestReview]);
 
+  // Applications already in progress have their own section above.
+  const notStarted = useMemo(() => {
+    const started = new Set(inProgress.map(a => a.scholarship.id));
+    return options.filter(o => !started.has(o.id));
+  }, [options, inProgress]);
+
+  const matching = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return q ? notStarted.filter(o => `${o.name} ${o.provider}`.toLowerCase().includes(q)) : notStarted;
+  }, [notStarted, filter]);
+  const visible = showAll ? matching : matching.slice(0, 6);
+
   const nextDeadline = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
     return inProgress.map(a => a.scholarship.deadline?.slice(0, 10)).find(d => d && d >= today) ?? null;
   }, [inProgress]);
 
-  const nextStepFor = (a: (typeof inProgress)[number]): string => {
-    if (a.scholarship.applied) return 'Applied — report the outcome when you hear back';
-    if (!a.review) return 'Next: strengthen your resume for this scholarship';
-    const openFlags = Array.isArray(a.review.flags) ? a.review.flags.length : 0;
-    if (openFlags > 0) return `Next: fix ${openFlags} resume flag${openFlags === 1 ? '' : 's'}, then re-check`;
-    if (!a.essay) return 'Next: start your essay';
-    const critique = critiques.get(a.essay.id);
-    if (!critique) return 'Next: save a draft and get critique';
-    return `Next: revise — ${critique.latest} on your last critique`;
-  };
+  const stepFor = (a: (typeof inProgress)[number]) => nextStepFor({
+    applied: a.scholarship.applied,
+    review: a.review && {
+      highImpactFlags: (a.review.flags ?? []).filter(f => f.impact === 'high').length,
+      rechecked: !!a.review.improvement,
+    },
+    hasEssay: !!a.essay,
+    latestCritique: a.essay ? critiques.get(a.essay.id)?.latest ?? null : null,
+  });
 
   const progressLine = (a: (typeof inProgress)[number]) => {
     const parts: React.ReactNode[] = [];
@@ -272,7 +288,9 @@ function ProHubContent() {
     toast({ title: 'Essay deleted' });
   };
 
-  const deleteStory = async (id: string) => {
+  const deleteStory = async (story: StudentStory) => {
+    if (!window.confirm(`Delete "${story.title}"? This can't be undone.`)) return;
+    const { id } = story;
     const { error } = await supabase.from('student_stories').delete().eq('id', id);
     if (error) {
       toast({ variant: 'destructive', title: 'Couldn’t delete story', description: error.message });
@@ -296,27 +314,32 @@ function ProHubContent() {
         <>
           <div className="pro-section-label">Applications in progress</div>
           <div className="pro-list">
-            {inProgress.map(a => (
+            {inProgress.map(a => {
+              const step = stepFor(a);
+              const resumeBtn = `ev-btn ${step.action === 'resume' ? 'ev-btn-primary' : 'ev-btn-outline-light'}`;
+              const essayBtn = `ev-btn ${step.action === 'essay' ? 'ev-btn-primary' : 'ev-btn-outline-light'}`;
+              return (
               <div key={a.scholarship.id} className="pro-row pro-app-row">
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{a.scholarship.name}</div>
                   <div className="pro-row-meta">{dueLine(a.scholarship.deadline)}{progressLine(a)}</div>
-                  <div className="pro-next-step">{nextStepFor(a)}</div>
+                  <div className="pro-next-step">{step.text}</div>
                 </div>
                 <div className="pro-actions" style={{ flexShrink: 0 }}>
                   <Link to={`/pro/resume/${a.scholarship.id}${pv}`}>
-                    <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Strengthen</button>
+                    <button className={resumeBtn}><FileText size={14} /> Resume</button>
                   </Link>
                   {a.essay ? (
                     <Link to={`/pro/essays/${a.essay.id}${pv}`}>
-                      <button className="ev-btn ev-btn-primary"><PenLine size={14} /> Critique</button>
+                      <button className={essayBtn}><PenLine size={14} /> Essay</button>
                     </Link>
                   ) : (
-                    <button className="ev-btn ev-btn-primary" onClick={() => startEssay(a.scholarship.id)}><PenLine size={14} /> Essay</button>
+                    <button className={essayBtn} onClick={() => startEssay(a.scholarship.id)}><PenLine size={14} /> Essay</button>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
@@ -332,26 +355,31 @@ function ProHubContent() {
       />
       {visible.length === 0 ? (
         <div className="ev-card-light pro-card pro-empty">
-          <p className="pro-sub" style={{ margin: '0 auto' }}>No matches yet. Finish your profile to see scholarships here.</p>
+          <p className="pro-sub" style={{ margin: '0 auto' }}>{filter.trim() ? 'No matches with that name.' : options.length > 0 ? 'You have started every match you have right now.' : 'No matches yet. Finish your profile to see scholarships here.'}</p>
         </div>
       ) : (
         <div className="pro-list">
           {visible.map(s => (
-            <div key={s.id} className="pro-row">
+            <div key={s.id} className="pro-row pro-app-row">
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{s.name}</div>
                 <div className="pro-row-meta">
-                  {s.provider}{s.award_amount ? ` · $${Number(s.award_amount).toLocaleString()}` : ''}{s.applied ? ' · Applied' : ''}
+                  {s.award_amount ? `$${Number(s.award_amount).toLocaleString()} · ` : ''}{dueLine(s.deadline)}
                 </div>
               </div>
               <div className="pro-actions" style={{ flexShrink: 0 }}>
                 <Link to={`/pro/resume/${s.id}${pv}`}>
-                  <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Strengthen</button>
+                  <button className="ev-btn ev-btn-outline-light"><FileText size={14} /> Resume</button>
                 </Link>
-                <button className="ev-btn ev-btn-dark" onClick={() => startEssay(s.id)}><PenLine size={14} /> Essay</button>
+                <button className="ev-btn ev-btn-outline-light" onClick={() => startEssay(s.id)}><PenLine size={14} /> Essay</button>
               </div>
             </div>
           ))}
+          {matching.length > 6 && (
+            <button className="ev-btn ev-btn-ghost-light" style={{ alignSelf: 'flex-start' }} onClick={() => setShowAll(v => !v)}>
+              {showAll ? 'Show fewer' : `Show all ${matching.length}`}
+            </button>
+          )}
         </div>
       )}
 
@@ -399,7 +427,7 @@ function ProHubContent() {
               <Link to={`/pro/essays/${e.id}${pv}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{e.title}</div>
-                  <div className="pro-row-meta">{e.scholarship_name ?? 'Not linked'} · updated {new Date(e.updated_at).toLocaleDateString()}</div>
+                  <div className="pro-row-meta">{e.scholarship_name ?? 'Not linked'} · updated {formatDate(e.updated_at, { month: 'short', day: 'numeric' })}</div>
                 </div>
                 <ChevronRight size={16} style={{ flexShrink: 0 }} />
               </Link>
@@ -435,11 +463,11 @@ function ProHubContent() {
         <div className="pro-list">
           {stories.map(s => (
             <div key={s.id} className="pro-row">
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{s.title}</div>
                 {s.summary && <div className="pro-row-meta">{s.summary.slice(0, 140)}{s.summary.length > 140 ? '…' : ''}</div>}
               </div>
-              <button className="ev-btn ev-btn-ghost-light" onClick={() => deleteStory(s.id)} aria-label={`Delete story ${s.title}`}>
+              <button className="ev-btn ev-btn-ghost-light" onClick={() => deleteStory(s)} aria-label={`Delete story ${s.title}`}>
                 <Trash2 size={14} />
               </button>
             </div>

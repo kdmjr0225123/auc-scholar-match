@@ -21,7 +21,7 @@ export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps)
   const navigate = useNavigate();
   const location = useLocation();
   const pv = previewSuffix(location.search);
-  const { isPro, loading } = useProAccess();
+  const { isPro, loading, error, retry } = useProAccess();
 
   return (
     <div className="ev-reset ev-shell-dark pro-room">
@@ -36,6 +36,13 @@ export function ProLayout({ backTo, backLabel, wide, children }: ProLayoutProps)
           <div className="pro-empty"><Loader2 className="animate-spin" size={22} /></div>
         ) : isPro ? (
           children
+        ) : error ? (
+          // A failed lookup is not "no Pro": don't show members the pilot gate.
+          <div className="ev-card-light pro-card pro-empty">
+            <h1 className="pro-title" style={{ fontSize: '1.25rem' }}>We couldn't check your Pro access.</h1>
+            <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>Check your connection and try again. Your work is saved.</p>
+            <button className="ev-btn ev-btn-primary" onClick={() => void retry()}>Try again</button>
+          </div>
         ) : (
           <ProGate />
         )}
@@ -65,8 +72,8 @@ function ProGate() {
       <p className="pro-sub" style={{ margin: '0 auto 1.25rem' }}>
         Right now Pro is free for our founding cohort of 25 AUC students while we
         prove it works. Our goal is school sponsorship so Pro stays free for
-        students — no school sponsors it yet. Elevaid itself stays free, always — your matches, deadlines,
-        and tracking aren't going anywhere.
+        students. No school sponsors it yet. Elevaid itself always stays free,
+        including your matches, deadlines and tracking.
       </p>
       <Link to={`/dashboard${pv}`}><button className="ev-btn ev-btn-primary">Back to my matches</button></Link>
       <p className="pro-hint" style={{ marginTop: '1rem' }}>Founding invites go out to students with an Elevaid account.</p>
