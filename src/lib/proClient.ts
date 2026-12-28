@@ -1,9 +1,23 @@
 import { supabase } from '@/integrations/supabase/client';
+import { computeFitScore } from '@/lib/proCoaching';
+import type { ScholarshipResumeReview } from '@/types/database';
 
 export function scoreColor(score: number): string {
   if (score >= 80) return 'var(--ev-success)';
   if (score >= 60) return 'var(--ev-gold-600)';
   return 'var(--ev-danger)';
+}
+
+/**
+ * A resume check's fit score, or null when the listing gives nothing to score
+ * on. Recomputed from the stored coverage so older checks compare fairly.
+ */
+export function fitOf(review: Pick<ScholarshipResumeReview, 'criteria_map' | 'gpa_advice'>): number | null {
+  return computeFitScore(
+    review.criteria_map,
+    review.criteria_map.map(c => ({ key: c.key, status: c.coverage })),
+    review.gpa_advice?.decision,
+  );
 }
 
 /** "Dec 27, 3:00 PM": history rows don't need the year or seconds. */

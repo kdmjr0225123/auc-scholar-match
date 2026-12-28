@@ -140,15 +140,34 @@ test("GPA advice", () => {
   assert.equal(adviseGpa("3.5", "").decision, "show");
 });
 
-test("fit score weights stated criteria over unmentioned ones", () => {
-  const criteria = deriveScholarshipCriteria({ description: "community service", min_gpa: 3.0 });
-  const allStrong = criteria.map((c) => ({ key: c.key, status: "strong" as const }));
-  assert.equal(computeFitScore(criteria, allStrong), 100);
-  assert.equal(computeFitScore(criteria, []), 0);
+const cover = (status: "strong" | "weak" | "missing", except: Record<string, "strong" | "weak" | "missing"> = {}) =>
+  (["field", "service", "leadership", "gpa", "need"] as const).map((key) => ({ key, status: except[key] ?? status }));
 
-  const missingStated = allStrong.map((c) => (c.key === "gpa" ? { ...c, status: "missing" as const } : c));
-  const missingUnmentioned = allStrong.map((c) => (c.key === "need" ? { ...c, status: "missing" as const } : c));
-  assert.ok(computeFitScore(criteria, missingStated) < computeFitScore(criteria, missingUnmentioned));
+test("fit score only counts what the listing asks for", () => {
+  const criteria = deriveScholarshipCriteria({ fields: ["stem"], min_gpa: 3.0 });
+  // Everything asked for is strong; service, leadership and need are missing.
+  assert.equal(computeFitScore(criteria, cover("missing", { field: "strong", gpa: "strong" })), 100);
+  assert.equal(computeFitScore(criteria, cover("strong", { field: "missing", gpa: "missing" })), 0);
+  assert.equal(computeFitScore(criteria, []), 0);
+});
+
+test("fit score weights requirements over mentions", () => {
+  const criteria = deriveScholarshipCriteria({ description: "community service", min_gpa: 3.0 });
+  assert.equal(computeFitScore(criteria, cover("strong", { gpa: "missing" })), 40);
+  assert.equal(computeFitScore(criteria, cover("strong", { service: "missing" })), 60);
+});
+
+test("fit score never charges for need, or for a GPA we said to leave off", () => {
+  const need = deriveScholarshipCriteria({ fields: ["stem"], description: "financial need" });
+  assert.equal(computeFitScore(need, cover("strong", { need: "missing" })), 100);
+  const gpa = deriveScholarshipCriteria({ fields: ["stem"], description: "academic excellence" });
+  assert.equal(computeFitScore(gpa, cover("strong", { gpa: "missing" }), "omit"), 100);
+  assert.ok(computeFitScore(gpa, cover("strong", { gpa: "missing" }), "show")! < 100);
+});
+
+test("no fit score when the listing gives nothing to score on", () => {
+  assert.equal(computeFitScore(deriveScholarshipCriteria({ description: "Apply today." }), cover("strong")), null);
+  assert.equal(computeFitScore(deriveScholarshipCriteria({ description: "financial need" }), cover("strong")), null);
 });
 
 // --- Hardened guardrail: widened triggers, colon payloads, student voice ---
