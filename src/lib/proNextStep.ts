@@ -16,8 +16,8 @@ export interface NextStep {
 }
 
 /**
- * The resume check always returns at least three flags, so "fix every flag"
- * can never finish. Only high-impact flags hold a student on the resume, and
+ * A resume check nearly always finds something, so "fix every flag" may never
+ * finish. Only high-impact flags hold a student on the resume, and
  * only until they have re-checked once; after that the essay comes next.
  */
 export function nextStepFor(a: NextStepInput): NextStep {

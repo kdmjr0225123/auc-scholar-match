@@ -7,6 +7,8 @@
 // Node's --experimental-strip-types and Deno: no enums, no imports.
 
 export const PRO_RUBRIC_VERSION = "pro-1.0";
+// 1.1: the fit score counts only what the listing asks a resume to show.
+export const RESUME_RUBRIC_VERSION = "pro-resume-1.1";
 
 // ---------------------------------------------------------------------------
 // Text helpers
@@ -410,23 +412,43 @@ export interface CriterionCoverage {
   status: CoverageStatus;
 }
 
-const EMPHASIS_WEIGHT: Record<CriterionEmphasis, number> = { stated: 3, implied: 2, not_mentioned: 0.5 };
+const EMPHASIS_WEIGHT: Record<CriterionEmphasis, number> = { stated: 3, implied: 2, not_mentioned: 0 };
 const COVERAGE_CREDIT: Record<CoverageStatus, number> = { strong: 1, weak: 0.5, missing: 0 };
 
 /**
- * Fit score is computed here, never taken from the model: each criterion's
- * coverage (judged by the model, against anchored resume lines) weighted by
- * how much this scholarship cares about it.
+ * The criteria a resume can fairly be scored on for this scholarship. Left out:
+ *  - anything the listing never mentions
+ *  - financial need, which is proven on forms, not on a resume
+ *  - GPA when our own advice is to leave it off
  */
-export function computeFitScore(criteria: ScholarshipCriterion[], coverage: CriterionCoverage[]): number {
+export function scoredCriteria<T extends { key: CriterionKey; emphasis: CriterionEmphasis }>(
+  criteria: T[],
+  gpaDecision?: GpaDecision,
+): T[] {
+  return criteria.filter(
+    (c) => c.emphasis !== "not_mentioned" && c.key !== "need" && !(c.key === "gpa" && gpaDecision === "omit"),
+  );
+}
+
+/**
+ * Fit score is computed here, never taken from the model: each scored
+ * criterion's coverage (judged by the model, against anchored resume lines)
+ * weighted by how much this scholarship cares about it. Null when the listing
+ * gives nothing to score a resume on.
+ */
+export function computeFitScore(
+  criteria: Pick<ScholarshipCriterion, "key" | "emphasis">[],
+  coverage: CriterionCoverage[],
+  gpaDecision?: GpaDecision,
+): number | null {
   let earned = 0;
   let possible = 0;
-  for (const c of criteria) {
+  for (const c of scoredCriteria(criteria, gpaDecision)) {
     const weight = EMPHASIS_WEIGHT[c.emphasis];
     const cov = coverage.find((x) => x.key === c.key);
     possible += weight;
     earned += weight * (cov ? COVERAGE_CREDIT[cov.status] : 0);
   }
-  if (possible === 0) return 0;
+  if (possible === 0) return null;
   return clampScore((earned / possible) * 100);
 }

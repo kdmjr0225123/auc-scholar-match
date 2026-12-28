@@ -8,11 +8,12 @@ import { checkEligibility } from '@/lib/eligibility';
 import { countWords } from '@/lib/proCoaching';
 import { ProLayout } from '@/components/pro/ProLayout';
 import { nextStepFor } from '@/lib/proNextStep';
+import { fitOf } from '@/lib/proClient';
 import { previewSuffix } from '@/lib/preview';
 import { formatDate } from '@/lib/dates';
 import { track } from '@/lib/analytics';
 import { useProAccess } from '@/hooks/useProAccess';
-import type { Essay, Scholarship, StudentProfile, StudentStory } from '@/types/database';
+import type { Essay, Scholarship, ScholarshipResumeReview, StudentProfile, StudentStory } from '@/types/database';
 
 interface ScholarshipOption extends Scholarship {
   applied: boolean;
@@ -21,7 +22,10 @@ interface ScholarshipOption extends Scholarship {
 
 interface LatestReview {
   scholarship_id: string;
-  fit_score: number;
+  id: string;
+  previous_review_id: string | null;
+  criteria_map: ScholarshipResumeReview['criteria_map'];
+  gpa_advice: ScholarshipResumeReview['gpa_advice'];
   // On the latest review row, flags are the still-open set (ResumeStrengthen
   // renders them as "What to fix"); improvement.resolved_flags is separate.
   flags: { impact: 'high' | 'medium' | 'low' }[] | null;
@@ -68,6 +72,7 @@ function ProHubContent() {
   const [essays, setEssays] = useState<(Essay & { scholarship_name: string | null })[]>([]);
   const [stories, setStories] = useState<StudentStory[]>([]);
   const [latestReview, setLatestReview] = useState<Map<string, LatestReview>>(new Map());
+  const [reviewById, setReviewById] = useState<Map<string, LatestReview>>(new Map());
   const [critiques, setCritiques] = useState<Map<string, CritiqueSummary>>(new Map());
   const [draftCounts, setDraftCounts] = useState<Map<string, number>>(new Map());
   const [filter, setFilter] = useState('');
@@ -94,7 +99,7 @@ function ProHubContent() {
           supabase.from('student_applications').select('scholarship_id').eq('user_id', user.id),
           supabase.from('essays').select('*, scholarships (name)').eq('user_id', user.id).order('updated_at', { ascending: false }),
           supabase.from('student_stories').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-          supabase.from('scholarship_resume_reviews').select('scholarship_id, fit_score, flags, improvement, created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('scholarship_resume_reviews').select('id, previous_review_id, scholarship_id, criteria_map, gpa_advice, flags, improvement, created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
           supabase.from('essay_critiques').select('essay_id, overall_score, created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
           supabase.from('essay_drafts').select('essay_id').eq('user_id', user.id),
         ]);
@@ -105,6 +110,7 @@ function ProHubContent() {
           if (!reviewMap.has(r.scholarship_id)) reviewMap.set(r.scholarship_id, r);
         }
         setLatestReview(reviewMap);
+        setReviewById(new Map(((reviewsRes.data ?? []) as LatestReview[]).map(r => [r.id, r])));
 
         const critiqueMap = new Map<string, CritiqueSummary>();
         for (const c of (critiquesRes.data ?? []) as { essay_id: string; overall_score: number }[]) {
@@ -199,14 +205,15 @@ function ProHubContent() {
 
   const progressLine = (a: (typeof inProgress)[number]) => {
     const parts: React.ReactNode[] = [];
-    if (a.review?.improvement) {
-      const imp = a.review.improvement;
+    if (a.review) {
+      const fit = fitOf(a.review);
+      const prev = a.review.previous_review_id ? reviewById.get(a.review.previous_review_id) : undefined;
+      const prevFit = prev ? fitOf(prev) : null;
+      const fixed = a.review.improvement?.resolved_flags.length ?? 0;
       parts.push(
-        <>Resume fit <span className="pro-progress-num">{imp.fit_from} → {imp.fit_to}</span>
-        {imp.resolved_flags.length > 0 && <> · <span className="pro-progress-num">{imp.resolved_flags.length}</span> flag{imp.resolved_flags.length === 1 ? '' : 's'} fixed</>}</>,
+        <>{fit === null ? 'Resume checked' : <>Resume fit <span className="pro-progress-num">{prevFit !== null && prevFit !== fit ? `${prevFit} → ${fit}` : fit}</span></>}
+        {fixed > 0 && <> · <span className="pro-progress-num">{fixed}</span> flag{fixed === 1 ? '' : 's'} fixed</>}</>,
       );
-    } else if (a.review) {
-      parts.push(<>Resume fit <span className="pro-progress-num">{a.review.fit_score}</span></>);
     }
     if (a.essay) {
       const critique = critiques.get(a.essay.id);
