@@ -10,6 +10,7 @@ const NO_JWT = [
   'scholarship-audit',
   'match-digest',
   'scholarship-reminders',
+  'scholarship-quality-check',
   'synthetic-coverage-check',
   'email-unsubscribe',
 ];

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isEligible, type RulesLike, type ScholarshipLike, type StudentLike } from "../_shared/eligibility.ts";
+import { unsubscribePageUrl } from "../_shared/unsubscribe-link.ts";
 
 // Deadline reminders (7 days and 2 days out) for matching students.
 // Skips students who unsubscribed; every email carries a one-click unsubscribe.
@@ -65,8 +66,8 @@ serve(async (req) => {
     return new Response(JSON.stringify({ message: "No students" }), { status: 200 });
   }
 
-  const unsubByUser = new Map<string, string>();
-  for (const s of students) unsubByUser.set(s.user_id, `${UNSUB_BASE}?u=${s.user_id}&t=${await hmacHex(secret, s.user_id)}`);
+  const unsubTokenByUser = new Map<string, string>();
+  for (const s of students) unsubTokenByUser.set(s.user_id, await hmacHex(secret, s.user_id));
 
   let totalSent = 0;
   const errors: string[] = [];
@@ -86,13 +87,13 @@ serve(async (req) => {
 
     const amount = Number(scholarship.award_amount) > 0 ? `$${Number(scholarship.award_amount).toLocaleString("en-US")}` : "Award varies";
     const batchEmails = matching.map((student: Record<string, any>) => {
-      const unsub = unsubByUser.get(student.user_id) as string;
+      const unsubToken = unsubTokenByUser.get(student.user_id) as string;
       return {
         from: "Elevaid <notifications@elevaid.app>",
         to: student.email,
         subject: `${daysLeft === 2 ? "Last chance" : "Closing soon"}: ${scholarship.name}`,
-        headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
-        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;background:#0A1628;color:#fff;border-radius:16px;overflow:hidden"><div style="background:linear-gradient(135deg,#1a1a3e,#2d1b69);padding:2rem;text-align:center"><h1 style="font-size:1.4rem;color:${urgencyColor};margin:0">${urgencyLabel} - ${esc(student.first_name)}, don't miss this</h1></div><div style="padding:2rem"><p style="color:rgba(255,255,255,0.7);font-size:0.9rem">This scholarship closes in ${daysLeft} days:</p><div style="background:#111E2E;border-radius:12px;padding:1.25rem;margin:1rem 0;border:1px solid rgba(255,255,255,0.07)"><h2 style="color:#fff;font-size:1rem;margin:0 0 0.5rem">${esc(scholarship.name)}</h2><p style="color:#E8B84B;font-size:1.1rem;font-weight:700;margin:0 0 0.5rem">${amount}</p><p style="color:rgba(255,255,255,0.4);font-size:0.8rem;margin:0">Deadline: ${new Date(`${scholarship.deadline}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</p></div><a href="${esc(scholarship.application_url)}" style="display:block;background:#E8B84B;color:#0A1628;text-align:center;padding:0.9rem;border-radius:10px;font-weight:700;text-decoration:none;margin-top:1.5rem">Apply now</a><a href="https://elevaid.app/dashboard" style="display:block;color:rgba(255,255,255,0.4);text-align:center;padding:0.75rem;text-decoration:none;font-size:0.8rem;margin-top:0.5rem">View all my matches</a><p style="color:rgba(255,255,255,0.3);font-size:0.7rem;text-align:center;margin-top:1.5rem">Where access meets opportunity - elevaid.app<br><a href="${unsub}" style="color:rgba(255,255,255,0.5)">Unsubscribe</a></p></div></div>`,
+        headers: { "List-Unsubscribe": `<${UNSUB_BASE}?u=${student.user_id}&t=${unsubToken}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;background:#0A1628;color:#fff;border-radius:16px;overflow:hidden"><div style="background:linear-gradient(135deg,#1a1a3e,#2d1b69);padding:2rem;text-align:center"><h1 style="font-size:1.4rem;color:${urgencyColor};margin:0">${urgencyLabel} - ${esc(student.first_name)}, don't miss this</h1></div><div style="padding:2rem"><p style="color:rgba(255,255,255,0.7);font-size:0.9rem">This scholarship closes in ${daysLeft} days:</p><div style="background:#111E2E;border-radius:12px;padding:1.25rem;margin:1rem 0;border:1px solid rgba(255,255,255,0.07)"><h2 style="color:#fff;font-size:1rem;margin:0 0 0.5rem">${esc(scholarship.name)}</h2><p style="color:#E8B84B;font-size:1.1rem;font-weight:700;margin:0 0 0.5rem">${amount}</p><p style="color:rgba(255,255,255,0.4);font-size:0.8rem;margin:0">Deadline: ${new Date(`${scholarship.deadline}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</p></div><a href="${esc(scholarship.application_url)}" style="display:block;background:#E8B84B;color:#0A1628;text-align:center;padding:0.9rem;border-radius:10px;font-weight:700;text-decoration:none;margin-top:1.5rem">Apply now</a><a href="https://elevaid.app/dashboard" style="display:block;color:rgba(255,255,255,0.4);text-align:center;padding:0.75rem;text-decoration:none;font-size:0.8rem;margin-top:0.5rem">View all my matches</a><p style="color:rgba(255,255,255,0.3);font-size:0.7rem;text-align:center;margin-top:1.5rem">Where access meets opportunity - elevaid.app<br><a href="${esc(unsubscribePageUrl(student.user_id, unsubToken))}" style="color:rgba(255,255,255,0.5)">Unsubscribe</a></p></div></div>`,
       };
     });
 

@@ -1,8 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { unsubscribePageUrl } from "../_shared/unsubscribe-link.ts";
 
 // One-click unsubscribe for every Elevaid email.
-//   GET  ?u=<user_id>&t=<token>  -> confirmation page (link in the email body)
-//   POST ?u=<user_id>&t=<token>  -> RFC 8058 one-click (List-Unsubscribe-Post)
+//   POST ?u=<user_id>&t=<token>  -> opts the student out. Used by mail apps
+//        (RFC 8058 List-Unsubscribe-Post) and by the elevaid.app/unsubscribe page.
+//   GET  ?u=<user_id>&t=<token>  -> redirects to that page, changing nothing, so
+//        link scanners can't opt students out.
 // The token is an HMAC of the user id keyed with the Vault pipeline secret, so
 // links can't be forged for other users.
 
@@ -23,31 +26,36 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function page(title: string, body: string, status = 200): Response {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Elevaid</title></head>
-<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0A1628;font-family:system-ui,-apple-system,sans-serif;color:#fff;padding:24px">
-<div style="max-width:440px;text-align:center"><div style="color:#E8B84B;font-weight:700;font-size:20px;margin-bottom:16px">Elevaid</div>
-<h1 style="font-size:22px;margin:0 0 12px">${title}</h1><p style="color:rgba(255,255,255,.7);line-height:1.5;margin:0 0 24px">${body}</p>
-<a href="https://elevaid.app/dashboard" style="color:#E8B84B;text-decoration:none;font-weight:600">Go to my matches →</a></div></body></html>`;
-  return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+// Any origin may call this: the token, not the origin, is what authorizes it.
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type",
+};
+
+function json(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "GET" && req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
+  if (req.method !== "GET" && req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const url = new URL(req.url);
   const userId = url.searchParams.get("u") ?? "";
   const token = url.searchParams.get("t") ?? "";
-  if (!UUID_RE.test(userId) || token.length !== 40) return page("Link not valid", "This unsubscribe link is incomplete. Use the link from your most recent Elevaid email.", 400);
+
+  // The page shows its own "link not valid" message for incomplete links.
+  if (req.method === "GET") return new Response(null, { status: 303, headers: { Location: unsubscribePageUrl(userId, token) } });
+
+  if (!UUID_RE.test(userId) || token.length !== 40) return json({ error: "invalid_link" }, 400);
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
   const { data: secret } = await supabase.rpc("pipeline_secret");
-  if (typeof secret !== "string" || secret.length < 32) return page("Something went wrong", "Please try again in a few minutes.", 500);
+  if (typeof secret !== "string" || secret.length < 32) return json({ error: "unavailable" }, 500);
   const expected = await hmacHex(secret, userId);
-  if (!timingSafeEqual(expected, token)) return page("Link not valid", "This unsubscribe link isn't valid. Use the link from your most recent Elevaid email.", 400);
+  if (!timingSafeEqual(expected, token)) return json({ error: "invalid_link" }, 400);
 
   const { error } = await supabase.from("student_profiles").update({ email_opt_out: true }).eq("user_id", userId);
-  if (error) return page("Something went wrong", "We couldn't update your preferences. Please try again in a few minutes.", 500);
-
-  if (req.method === "POST") return new Response("ok", { status: 200 });
-  return page("You're unsubscribed", "You won't get scholarship emails from Elevaid anymore. Your matches are still on your dashboard whenever you want them.");
+  if (error) return json({ error: "update_failed" }, 500);
+  return json({ ok: true });
 });
