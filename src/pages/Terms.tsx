@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 
 export default function Terms() {
   return (
-    <LegalLayout title="Terms of Service" effectiveDate="December 24, 2026">
+    <LegalLayout title="Terms of Service" effectiveDate="December 29, 2026">
       <p>
         These terms cover your use of elevaid.app, run by Elevaid (“Elevaid,” “we,” “us”). By
         creating an account or using the site, you agree to them. Our{' '}
@@ -13,7 +13,7 @@ export default function Terms() {
       <h2>What Elevaid is</h2>
       <p>
         Elevaid matches Atlanta University Center students with scholarships based on the profile
-        they give us, and offers tools like an application tracker, deadline reminders and a resume
+        they give us, and offers tools like an application tracker and a resume
         reviewer. <strong>The core service is free for students, and we intend to keep it free.</strong>
       </p>
       <p>

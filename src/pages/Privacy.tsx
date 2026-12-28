@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" effectiveDate="December 27, 2026">
+    <LegalLayout title="Privacy Policy" effectiveDate="December 29, 2026">
       <p>
         Elevaid (“Elevaid,” “we,” “us”) runs elevaid.app, which matches students at Atlanta
         University Center schools with scholarships they qualify for. This policy explains what we
@@ -78,9 +78,8 @@ export default function Privacy() {
       <ul>
         <li>To match you with scholarships and show why you qualify.</li>
         <li>
-          To email you: a match email when new scholarships fit your profile, deadline reminders
-          (7 days and 2 days out) for scholarships you’re eligible for, and account emails such as
-          password resets.
+          To send you account emails, such as password resets. We don’t send match emails or
+          deadline reminders yet. If we start, they’ll be about scholarships that fit your profile.
         </li>
         <li>To give you resume and essay feedback when you ask for it.</li>
         <li>To keep the service working, fix bugs and decide what to build next.</li>
@@ -162,8 +161,9 @@ export default function Privacy() {
 
       <h2>Emails and unsubscribing</h2>
       <p>
-        Every match and reminder email has a one-click unsubscribe link. Account emails, like
-        password resets, are sent only when needed and can’t be turned off.
+        We don’t send match emails or deadline reminders yet. If we start, every one will have a
+        one-click unsubscribe link. Account emails, like password resets, are sent only when needed
+        and can’t be turned off.
       </p>
 
       <h2>How long we keep it</h2>
@@ -178,7 +178,7 @@ export default function Privacy() {
         <li>Update your profile, or replace or remove your resume, on your Profile page.</li>
         <li>Delete individual essays and stories in Pro.</li>
         <li>Delete a saved resume review, including its stored text, on the Resume Review page.</li>
-        <li>Unsubscribe from match and reminder emails from any of those emails.</li>
+        <li>Unsubscribe from match and reminder emails, if we start sending them, from any of those emails.</li>
         <li>
           Ask for a copy of your data, or for your whole account to be deleted, by emailing{' '}
           <a href="mailto:support@elevaid.app">support@elevaid.app</a> from the address on your
