@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   detectResumeFacts,
+  inventsFacts,
   isStaleAdvice,
   reconcileAdviceText,
   reconcileEdits,
+  removeInventedFacts,
 } from "../src/lib/resumeAdvice.ts";
 
 const FULL_RESUME = [
@@ -91,4 +94,46 @@ test("reconcileAdviceText drops only the stale sentence", () => {
     reconcileAdviceText(text, facts),
     "Solid technical resume. Quantify two more bullets.",
   );
+});
+
+const KNOWN = [
+  "● Designed and shipped a lifecycle-state management API for cloud infrastructure",
+  "● Selected as one of 20 interns at the MIT Media Lab, working in Python and AI-driven analysis",
+  "● Managed a $1,200 budget for six events",
+].join("\n");
+
+test("live regression: made-up results, links and tools are invented facts", () => {
+  for (const suggestion of [
+    "● Designed and shipped a lifecycle‑state management API, cutting deployment time by 15%.",
+    "● Partnered with sponsors, attracting 120 participants",
+    "● Built datasets for a policy brief adopted by two local health groups.",
+    "● Built Python tools, boosting productivity by 20%",
+    " | github.com/jordanlee",
+    "Technologies: React, Node.js, Google Maps API",
+    ", Git, Docker, AWS",
+  ]) assert.equal(inventsFacts(suggestion, KNOWN), true, suggestion);
+});
+
+test("rewording what is on the page, or asking in brackets, is fine", () => {
+  for (const suggestion of [
+    "● Shipped a lifecycle‑state management API for cloud infrastructure, [what got faster, and by how much?]",
+    "● Selected as 1 of 20 MIT Media Lab interns; used Python for AI‑driven analysis",
+    "● Managed a $1200 budget across 6 events",
+    " | GitHub: [your profile link]",
+    "",
+  ]) assert.equal(inventsFacts(suggestion, KNOWN), false, suggestion);
+});
+
+test("an edit that invents a fact becomes a note that keeps the comment", () => {
+  const [bad, good] = removeInventedFacts([
+    { type: "rewrite", comment: "Show the result", replacement: "Cut costs by 40%" },
+    { type: "rewrite", comment: "Tighten", replacement: "Managed a $1,200 budget" },
+  ], KNOWN);
+  assert.deepEqual(bad, { type: "note", comment: "Show the result", replacement: "" });
+  assert.equal(good.replacement, "Managed a $1,200 budget");
+});
+
+test("the app and edge function copies are identical", () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.equal(read("../src/lib/resumeAdvice.ts"), read("../supabase/functions/_shared/resume-advice.ts"));
 });

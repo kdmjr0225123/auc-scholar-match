@@ -334,6 +334,15 @@ const CRITERION_LABEL: Record<CriterionKey, string> = {
   need: "Financial need",
 };
 
+/**
+ * Removes sentences about financial need from resume feedback. Need is shown
+ * on the application form, so a resume can't be faulted for leaving it out.
+ */
+export function dropNeedAdvice(text: string): string {
+  const sentences = text.match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) ?? [];
+  return sentences.filter((s) => !/\b(?:financial(?:ly)?[- ](?:need|hardship)|need[- ](?:based|statement)|statement of need|demonstrated need)\b/i.test(s)).join("").trim();
+}
+
 export function criterionLabel(key: CriterionKey): string {
   return CRITERION_LABEL[key];
 }

@@ -24,6 +24,7 @@ import {
   computeFitScore,
   criterionLabel,
   deriveScholarshipCriteria,
+  dropNeedAdvice,
   enforceNoRewrite,
   findAnchorSpan,
   scoredCriteria,
@@ -31,6 +32,7 @@ import {
   type CriterionCoverage,
   type CriterionKey,
 } from "../_shared/proCoaching.ts";
+import { classYearFor } from "../_shared/eligibility.ts";
 import { CORS_HEADERS, GROQ_MODEL, HttpError, callModelJson, enforceAiQuota, handleError, jsonResponse, requireProCaller } from "../_shared/pro-runtime.ts";
 
 const MAX_RESUME_CHARS = 12_000;
@@ -51,7 +53,7 @@ Tasks:
 Rules:
 - Never write replacement bullets, sentences or summaries. In "how_to_fix", say what to add or change and ask for the detail only the student knows (for example: "Add how many volunteers you coordinated and over what period"). An example phrase of at most 8 words is fine.
 - Anchors must be copied verbatim from the resume. If a flag is a gap with nothing to point at, use an empty anchor.
-- Never flag a criterion marked not_mentioned as a gap: the listing doesn't ask for it. Never tell the student to put financial need on a resume; it belongs on the application form.
+- Never flag a criterion marked not_mentioned as a gap: the listing doesn't ask for it. Never flag financial need, mention it in the summary, or tell the student to put it on a resume; it belongs on the application form.
 - Don't judge GPA display; the platform handles it.
 - Be specific to what's on the page and to this scholarship. Encouraging but honest.
 
@@ -140,7 +142,7 @@ serve(async (req: Request) => {
     });
     const gpaAdvice = adviseGpa(profile?.gpa ?? null, rules?.min_gpa ?? scholarship.min_gpa ?? null);
 
-    const studentContext = `Student: ${profile?.major || "undeclared"} major at ${profile?.school || "their school"}, class of ${profile?.graduation_year ?? "unknown"}.`;
+    const studentContext = `Student: ${profile?.major || "undeclared"} major at ${profile?.school || "their school"}, ${profile?.graduation_year ? `${classYearFor(profile.graduation_year)}, class of ${profile.graduation_year}` : "class year unknown"}.`;
     const scholarshipContext = [
       `Scholarship: ${scholarship.name}`,
       `Provider: ${scholarship.provider || "unknown"}`,
@@ -175,7 +177,7 @@ serve(async (req: Request) => {
       let coverage = pick(m.coverage, COVERAGE, "missing");
       // "strong" with no verifiable evidence isn't strong.
       if (coverage === "strong" && evidence.length === 0) coverage = "weak";
-      return { ...c, label: criterionLabel(c.key), coverage, evidence, note: guard(m.note, 300) };
+      return { ...c, label: criterionLabel(c.key), coverage, evidence, note: c.key === "need" ? "" : guard(m.note, 300) };
     });
 
     const askable = new Set(scoredCriteria(criteria, gpaAdvice.decision).map((c) => c.key));
@@ -196,7 +198,7 @@ serve(async (req: Request) => {
           how_to_fix: guard(f?.how_to_fix, 400),
         };
       })
-      .filter((f: any) => f.issue)
+      .filter((f: any) => f.issue && f.criterion !== "need")
       // A gap in something the listing never asks for, or that a resume can't
       // show, isn't a gap.
       .filter((f: any) => f.kind !== "gap" || askable.has(f.criterion))
@@ -227,7 +229,7 @@ serve(async (req: Request) => {
       };
     }
 
-    const summary = guard(parsed?.summary, 600);
+    const summary = dropNeedAdvice(guard(parsed?.summary, 600));
 
     const { data: inserted, error: insErr } = await admin
       .from("scholarship_resume_reviews")

@@ -9,7 +9,7 @@ import { StudentProfile, ResumeReview as ResumeReviewRow, ReviewFixPriority, Res
 import { previewSuffix } from '@/lib/preview';
 import { useProAccess } from '@/hooks/useProAccess';
 import { track } from '@/lib/analytics';
-import { detectResumeFacts, reconcileAdviceText, reconcileEdits } from '@/lib/resumeAdvice';
+import { detectResumeFacts, reconcileAdviceText, reconcileEdits, removeInventedFacts } from '@/lib/resumeAdvice';
 
 const CATEGORY_LABELS: Record<string, string> = {
   ats_readability: 'ATS Readability',
@@ -309,7 +309,9 @@ export default function ResumeReview() {
     // Drop stale advice ("Add GPA" when a GPA is on the page) at render
     // time too — reviews stored before the server-side reconciliation
     // shipped would otherwise keep contradicting the verified panel.
-    const visibleEdits = reconcileEdits(review.edits, detectResumeFacts(review.resume_text));
+    // Likewise, reviews from before rubric 1.1 can suggest made-up numbers.
+    const reconciled = reconcileEdits(review.edits, detectResumeFacts(review.resume_text));
+    const visibleEdits = review.rubric_version === '1.0' ? removeInventedFacts(reconciled, review.resume_text) : reconciled;
     const { matches, unmatchedIndexes } = findAnchorMatches(review.resume_text, visibleEdits);
     const segs = buildSegments(review.resume_text, matches);
     const matchedCount = matches.length;
@@ -678,6 +680,9 @@ export default function ResumeReview() {
                   {segments.length > 0 && (
                     <>
                       <div className="rr-section-label">Your resume, marked up</div>
+                      <div className="rr-checks-meta" style={{ marginBottom: '0.75rem' }}>
+                        Suggested wording uses only what's on your resume. Fill in anything in [brackets] with your real details, and only if it's true.
+                      </div>
                       <div className="ev-card-light rr-manuscript">
                         {segments.map((seg, i) =>
                           seg.kind === 'text'
