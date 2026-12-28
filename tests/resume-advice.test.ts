@@ -107,6 +107,7 @@ test("live regression: made-up results, links and tools are invented facts", () 
     "● Designed and shipped a lifecycle‑state management API, cutting deployment time by 15%.",
     "● Partnered with sponsors, attracting 120 participants",
     "● Built datasets for a policy brief adopted by two local health groups.",
+    "● Built Python tools, boosting productivity by 20%",
     " | github.com/jordanlee",
     "Technologies: React, Node.js, Google Maps API",
     ", Git, Docker, AWS",

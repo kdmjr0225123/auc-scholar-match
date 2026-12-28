@@ -191,7 +191,11 @@ function normalizeText(text: string): string {
 }
 
 function numbersIn(text: string): string[] {
-  return (text.match(NUMBER_TOKEN) || []).map((n) => NUMBER_WORDS[n.toLowerCase()] ?? String(Number(n.replace(/,/g, ""))));
+  // "20%" and "20 interns" are different facts, so percentages keep their sign.
+  return [...text.matchAll(NUMBER_TOKEN)].map((m) => {
+    const value = NUMBER_WORDS[m[0].toLowerCase()] ?? String(Number(m[0].replace(/,/g, "")));
+    return /^\s?(?:%|percent\b)/i.test(text.slice(m.index + m[0].length)) ? `${value}%` : value;
+  });
 }
 
 // Capitalized words that aren't just starting a sentence, bullet or line.
