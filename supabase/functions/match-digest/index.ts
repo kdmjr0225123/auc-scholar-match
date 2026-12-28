@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isEligible, type RulesLike, type ScholarshipLike, type StudentLike } from "../_shared/eligibility.ts";
+import { unsubscribePageUrl } from "../_shared/unsubscribe-link.ts";
 
 // Daily "new matches" email. Replaces the per-scholarship email that fired on
 // every promotion: each student gets at most ONE email per day, only when at
@@ -65,7 +66,7 @@ ${cards}
 <tr><td style="padding:16px 0 0;text-align:center;color:rgba(255,255,255,.6);font-size:13px;line-height:1.6">Applying soon? Elevaid Pro coaches your resume and essay for each application — free for the founding cohort during our pilot. <a href="https://elevaid.app/pro" style="color:#E8B84B;font-weight:700;text-decoration:none">See how Pro works</a></td></tr>
 <tr><td style="padding:24px 0 0;color:rgba(255,255,255,.35);font-size:11px;text-align:center;line-height:1.6">
 You're getting this because you have an Elevaid account. At most one match email a day.<br>
-<a href="${unsubUrl}" style="color:rgba(255,255,255,.55)">Unsubscribe</a> · Where access meets opportunity · elevaid.app</td></tr>
+<a href="${esc(unsubUrl)}" style="color:rgba(255,255,255,.55)">Unsubscribe</a> · Where access meets opportunity · elevaid.app</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -109,7 +110,8 @@ Deno.serve(async (req) => {
     if (fresh.length === 0) continue;
 
     const userId = st.user_id as string;
-    const unsubUrl = `${UNSUB_BASE}?u=${userId}&t=${await hmacHex(secret, userId)}`;
+    const unsubToken = await hmacHex(secret, userId);
+    const oneClickUrl = `${UNSUB_BASE}?u=${userId}&t=${unsubToken}`;
     const shown = fresh.slice(0, MAX_LISTED);
     const subject = fresh.length === 1
       ? `New scholarship match: ${fresh[0].name as string}`
@@ -118,8 +120,8 @@ Deno.serve(async (req) => {
       userId, email: st.email as string, count: fresh.length,
       payload: {
         from: FROM, to: st.email, subject,
-        html: renderEmail((st.first_name as string) ?? "", shown, fresh.length - shown.length, unsubUrl),
-        headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+        html: renderEmail((st.first_name as string) ?? "", shown, fresh.length - shown.length, unsubscribePageUrl(userId, unsubToken)),
+        headers: { "List-Unsubscribe": `<${oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       },
     });
   }

@@ -20,6 +20,7 @@ import EssayWorkspace from "./pages/pro/EssayWorkspace";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import ResetPassword from "./pages/ResetPassword";
+import Unsubscribe from "./pages/Unsubscribe";
 import NotFound from "./pages/NotFound";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPreview } from "@/lib/preview";
@@ -75,6 +76,8 @@ const App = () => (
               {/* Public on purpose: a recovery session must reach this form
                   before ProtectedRoute/owner redirects can move it. */}
               <Route path="/reset-password" element={<ResetPassword />} />
+              {/* Public on purpose: opened from emails, usually signed out. */}
+              <Route path="/unsubscribe" element={<Unsubscribe />} />
               <Route path="/profile-setup" element={
                 <ProtectedRoute>
                   <ProfileSetup />

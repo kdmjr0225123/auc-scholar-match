@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { qualityVerdict, deadlinePassed, type QualityFailure } from "../_shared/pipeline-gates.ts";
+import { isPipelineCaller } from "../_shared/pipeline-auth.ts";
 
 // Pipeline hygiene (2026-12-23): this legacy checker aligns with
 // scholarship-audit's philosophy — live rows are NEVER hard-deleted.
@@ -228,8 +229,13 @@ async function checkLink(url: string | null): Promise<{ ok: boolean; hard?: bool
   }
 }
 
-serve(async () => {
+serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+  // This run can take live listings down, so only our own jobs may start it.
+  const { data: secret } = await supabase.rpc("pipeline_secret");
+  if (typeof secret !== "string" || secret.length < 32) return new Response(JSON.stringify({ error: "Pipeline secret unavailable" }), { status: 500 });
+  if (!isPipelineCaller(req.headers, secret, SUPABASE_SERVICE_KEY)) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
 
   // Evaluate anything currently live, plus anything new/unevaluated.
   const { data: scholarships, error: fetchError } = await supabase
