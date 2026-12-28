@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 
 export default function Terms() {
   return (
-    <LegalLayout title="Terms of Service" effectiveDate="December 29, 2026">
+    <LegalLayout title="Terms of Service" effectiveDate="December 28, 2026">
       <p>
         These terms cover your use of elevaid.app, run by Elevaid (“Elevaid,” “we,” “us”). By
         creating an account or using the site, you agree to them. Our{' '}

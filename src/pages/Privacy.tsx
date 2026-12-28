@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" effectiveDate="December 29, 2026">
+    <LegalLayout title="Privacy Policy" effectiveDate="December 28, 2026">
       <p>
         Elevaid (“Elevaid,” “we,” “us”) runs elevaid.app, which matches students at Atlanta
         University Center schools with scholarships they qualify for. This policy explains what we
