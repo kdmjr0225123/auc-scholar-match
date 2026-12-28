@@ -370,7 +370,7 @@ export default function Dashboard() {
     );
   };
 
-  const renderCard = (s: MatchedScholarship, i: number) => {
+  const renderCard = (s: MatchedScholarship) => {
     const linkChecked = formatLinkChecked(s);
     const expanded = expandedId === s.id;
     const applyType = s.apply_type ?? undefined;
@@ -381,7 +381,6 @@ export default function Dashboard() {
       <div
         key={s.id}
         className="ev-card-light dc"
-        style={{ animationDelay: `${0.12 + i * 0.05}s` }}
       >
         <div className="dc-top">
           <div className="dc-name">{s.name}</div>
@@ -469,8 +468,6 @@ export default function Dashboard() {
         .reveal-banner {
           background: #0A1628;
           border-radius: var(--ev-radius-lg); padding: 1.75rem 2rem; margin-bottom: 1.5rem;
-          opacity: 0; transform: translateY(10px);
-          animation: ev-fade-up 0.6s cubic-bezier(0.16,1,0.3,1) 0.1s forwards;
         }
         .reveal-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
         .reveal-school-tag { display: inline-flex; align-items: center; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: var(--ev-radius-full); background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.16); }
@@ -506,8 +503,7 @@ export default function Dashboard() {
         /* Card type scale is capped at three sizes:
            L 0.95rem (name, amount) · M 0.78rem (body, buttons) · S 0.7rem (meta). */
         .dc {
-          padding: 1.25rem; opacity: 0; transform: translateY(8px);
-          animation: ev-fade-up 0.5s cubic-bezier(0.16,1,0.3,1) forwards;
+          padding: 1.25rem;
           display: flex; flex-direction: column;
         }
         .dc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.3rem; gap: 0.75rem; }
@@ -820,11 +816,10 @@ export default function Dashboard() {
             <>
               <div className="dash-section-label">Applied — {applied.length} scholarship{applied.length === 1 ? '' : 's'}</div>
               <div className="dash-grid">
-                {applied.map((a, i) => (
+                {applied.map((a) => (
                   <div
                     key={a.applicationId}
                     className="ev-card-light dc"
-                    style={{ animationDelay: `${0.12 + i * 0.05}s` }}
                   >
                     <div className="dc-top">
                       <div className="dc-name">{a.scholarship.name}</div>
