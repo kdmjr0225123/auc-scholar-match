@@ -30,11 +30,11 @@ export default function Unsubscribe() {
     <>
       <style>{`
         .us-shell { display: flex; flex-direction: column; }
-        .us-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem 16px; }
+        .us-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; }
         .us-card { padding: 2.25rem 1.5rem 2rem; width: 100%; max-width: 420px; box-shadow: var(--ev-shadow-dark-md); }
         @media (min-width: 480px) { .us-card { padding: 2.5rem 2.25rem 2.25rem; } }
         .us-top { margin-bottom: 2rem; }
-        .us-h { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; margin: 0 0 0.3rem; }
+        .us-h { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; line-height: 1.25; margin: 0 0 0.5rem; }
         .us-sub { font-size: 0.85rem; color: rgba(255,255,255,0.8); margin: 0 0 1.5rem; line-height: 1.6; }
         .us-center { display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding: 1rem 0; color: rgba(255,255,255,0.8); font-size: 0.88rem; }
         .us-link { color: var(--ev-gold); font-weight: 600; text-decoration: none; }
@@ -47,7 +47,7 @@ export default function Unsubscribe() {
             <div className="us-top">
               <Link className="ev-logo" to="/" style={{ color: '#fff' }}>
                 <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-                <span><em className="ev-logo-em">Elev</em>aid</span>
+                <span>Elevaid</span>
               </Link>
             </div>
 
