@@ -124,7 +124,6 @@ export default function Invite() {
         .inv-error { color: #FFB4B4; font-size: 0.85rem; line-height: 1.5; }
         .inv-note { color: var(--ev-text-muted); font-size: 0.78rem; line-height: 1.5; }
         .inv-form label.inv-check { display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
-        .inv-check input { margin-top: 0.15rem; }
         .inv-switch { background: none; border: 0; padding: 0; font: inherit; color: var(--ev-gold); text-decoration: underline; cursor: pointer; }
         .inv-page a.inv-link { color: var(--ev-gold); }
       `}</style>
@@ -132,17 +131,18 @@ export default function Invite() {
         <div className="inv-head">
           <Link className="ev-logo" to="/" style={{ color: '#fff' }}>
             <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-            <span><em className="ev-logo-em">Elev</em>aid</span>
+            <span>Elevaid</span>
           </Link>
           {open && <span className="inv-num">Founding member {open.member_number} of 25</span>}
         </div>
 
-        {(invite.status === 'loading' || authLoading) && <div className="ev-spinner" role="status" aria-label="Loading your invite" />}
+        {(invite.status === 'loading' || authLoading) && <div className="ev-spinner" style={{ margin: '30vh auto 0' }} role="status" aria-label="Loading your invite" />}
 
         {!open && invite.status !== 'loading' && !authLoading && (
           <>
             <h1>{MESSAGES[invite.status as keyof typeof MESSAGES][0]}</h1>
             <p className="inv-lead">{MESSAGES[invite.status as keyof typeof MESSAGES][1]}</p>
+            {invite.status !== 'claimed' && <p style={{ marginTop: '1.25rem' }}><Link className="inv-link" to="/">Go to Elevaid</Link></p>}
             {invite.status === 'claimed' && <p style={{ marginTop: '1.25rem' }}><Link className="inv-link" to="/auth?mode=signin">Sign in</Link></p>}
           </>
         )}

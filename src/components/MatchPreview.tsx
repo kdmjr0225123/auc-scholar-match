@@ -183,7 +183,7 @@ export default function MatchPreview({ onCreateAccount, initialSchool }: {
                 className="ev-btn ev-btn-primary ev-btn-lg ev-teaser-cta"
                 onClick={onCreateAccount}
               >
-                Create free account to see all my matches <ArrowRight size={15} />
+                <span>Create free account<span className="ev-hide-sm"> to see all my matches</span></span> <ArrowRight size={15} />
               </button>
             </div>
           )}

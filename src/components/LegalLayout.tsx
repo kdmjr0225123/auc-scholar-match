@@ -61,7 +61,7 @@ export default function LegalLayout({ title, effectiveDate, children }: LegalLay
       <header className="lg-header">
         <Link className="ev-logo" to="/" style={{ color: '#fff' }} aria-label="Elevaid home">
           <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-          <span><em className="ev-logo-em">Elev</em>aid</span>
+          <span>Elevaid</span>
         </Link>
         <Link className="lg-nav-link" to="/auth?mode=signin">Sign in</Link>
       </header>
