@@ -36,11 +36,6 @@ export interface SchoolTheme {
    *  the same problem Spelman's own wordmark solves with a black outline —
    *  so this uses a dark navy instead. */
   onFill: string;
-  /** A dark gradient built FROM the school's own hue (same hue/saturation,
-   *  lightness pulled way down) rather than a generic navy card with a
-   *  colored hairline — this is the actual card background, not a hint of
-   *  one. White text on every stop clears 12:1+, gold clears 7:1+. */
-  gradient: string;
 }
 
 export const SCHOOL_THEME: Record<School, SchoolTheme> = {
@@ -55,7 +50,6 @@ export const SCHOOL_THEME: Record<School, SchoolTheme> = {
     light: '#C58080',
     deep: '#8B0000',
     onFill: '#fff',
-    gradient: 'linear-gradient(150deg, #520000 0%, #330000 55%, #1C0000 100%)',
   },
   // Real Spelman brand blue — the light Carolina/baby-blue seen behind the
   // SPELMAN wordmark, not the dark navy this used to be. Because it's a
@@ -72,7 +66,6 @@ export const SCHOOL_THEME: Record<School, SchoolTheme> = {
     light: '#7BAFD4',
     deep: '#245F89',
     onFill: '#0A1628',
-    gradient: 'linear-gradient(150deg, #19374D 0%, #102432 55%, #09131B 100%)',
   },
   // Bright true red matching the CAU wordmark reference (was a slightly
   // darker #CC0000).
@@ -87,7 +80,6 @@ export const SCHOOL_THEME: Record<School, SchoolTheme> = {
     light: '#EA5258',
     deep: '#E31B23',
     onFill: '#fff',
-    gradient: 'linear-gradient(150deg, #9E0F15 0%, #700B0F 55%, #460709 100%)',
   },
   morris_brown: {
     school: 'morris_brown',
@@ -100,7 +92,6 @@ export const SCHOOL_THEME: Record<School, SchoolTheme> = {
     light: '#A580C0',
     deep: '#4B0082',
     onFill: '#fff',
-    gradient: 'linear-gradient(150deg, #2F0052 0%, #1D0033 55%, #10001C 100%)',
   },
 };
 

@@ -5,7 +5,6 @@ import '@/styles/elevaid.css';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import MatchPreview from '@/components/MatchPreview';
-import { ProTag } from '@/components/ProTag';
 import { SCHOOL_PAGES, type SchoolPage } from '@/lib/schoolPages';
 import { usePageMeta } from '@/lib/usePageMeta';
 import { awardPeriodLabel } from '@/lib/awardValue';
@@ -21,6 +20,7 @@ import {
 import {
   GraduationCap,
   ArrowRight,
+  Check,
 } from 'lucide-react';
 
 // The four schools this actually serves. Flat navy bands with a gold mark —
@@ -121,14 +121,14 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
   return (
     <div className="ev-reset ev-shell-light">
-        <nav className="ev-nav ev-nav-light">
+        <nav className="ev-nav ev-nav-light ev-nav-landing">
           <a className="ev-logo ev-logo-ink" href="/">
             <span className="ev-logo-mark"><GraduationCap size={16} strokeWidth={2.25} /></span>
             <span>Elevaid</span>
           </a>
           <div className="ev-nav-actions">
             <button className="ev-btn ev-btn-ghost-light" onClick={goSignIn}>Sign in</button>
-            <button className="ev-btn ev-btn-dark" onClick={go}>Create free account <ArrowRight size={14} /></button>
+            <button className="ev-btn ev-btn-dark" onClick={go}><span className="ev-hide-sm">Create free account</span><span className="ev-only-sm">Sign up</span> <ArrowRight size={14} /></button>
           </div>
         </nav>
 
@@ -144,7 +144,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
               </p>
               <div className="ev-hero-cta-row">
                 <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
-                  Create free account to see my matches <ArrowRight size={15} />
+                  <span>Create free account<span className="ev-hide-sm"> to see my matches</span></span> <ArrowRight size={15} />
                 </button>
                 <button className="ev-hero-signin" onClick={goSignIn}>Already have an account? Sign in</button>
               </div>
@@ -174,7 +174,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                     <span className="ev-spine-mark">{s.initials}</span>
                     <span className="ev-spine-rule" />
                     <span className="ev-spine-label">{s.label}</span>
-                    <span className="ev-spine-cue">See {s.short} matches <ArrowRight size={11} /></span>
+                    <span className="ev-spine-cue">See matches <ArrowRight size={11} /></span>
                   </a>
                 );
               })}
@@ -193,7 +193,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 <div className="ev-card-dark ev-preview-card" key={s.name}>
                   <div className="ev-preview-name">{s.name}</div>
                   <div className="ev-preview-row">
-                    <span className="ev-preview-amt">${s.award_amount.toLocaleString()}{awardPeriodLabel(s)}</span>
+                    <span className="ev-preview-amt">${s.award_amount.toLocaleString()}<span className="ev-preview-period">{awardPeriodLabel(s)}</span></span>
                     <span className="ev-badge ev-badge-success">Live</span>
                   </div>
                   <div className="ev-preview-reason">
@@ -250,30 +250,28 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
           </div>
         </div>
 
-
-
         <div className="ev-split-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-heading ev-split-title">Free finds the money.<br />Pro helps you win it.</div>
+            <div className="ev-heading ev-split-title">Free finds the money.{' '}<br />Pro helps you win it.</div>
             <div className="ev-split-grid">
               <div className="ev-split-card ev-split-free">
                 <div className="ev-split-label">Elevaid — free, always</div>
-                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, reminders, and application tracking are free for AUC students. Your data is not sold.</p>
+                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, and application tracking are free for AUC students. Your data is not sold.</p>
                 <ul>
-                  <li>Matches checked requirement by requirement</li>
-                  <li>Due dates and deadline reminders</li>
-                  <li>Apply links direct to the sponsor</li>
-                  <li>Track what you applied for and won</li>
+                  <li><Check size={14} /> <span>Matches checked requirement by requirement</span></li>
+                  <li><Check size={14} /> <span>Due dates and days left on your matches</span></li>
+                  <li><Check size={14} /> <span>Apply links direct to the sponsor</span></li>
+                  <li><Check size={14} /> <span>Track what you applied for and won</span></li>
                 </ul>
               </div>
               <div className="ev-split-card ev-split-pro">
-                <div className="ev-split-label">Elevaid Pro — the coaching layer <ProTag /></div>
+                <div className="ev-split-label">Elevaid Pro — the coaching layer</div>
                 <p>Pro checks your resume against each scholarship's criteria and critiques your essay line by line. It coaches; it never writes for you, and your words stay yours.</p>
                 <ul>
-                  <li>Resume strengthening for each application</li>
-                  <li>Essay critique in your own words</li>
-                  <li>A story bank that remembers what you've told</li>
-                  <li>Revision history: see what got stronger</li>
+                  <li><Check size={14} /> <span>Resume strengthening for each application</span></li>
+                  <li><Check size={14} /> <span>Essay critique in your own words</span></li>
+                  <li><Check size={14} /> <span>A story bank that remembers what you've told</span></li>
+                  <li><Check size={14} /> <span>Revision history: see what got stronger</span></li>
                 </ul>
               </div>
             </div>
@@ -283,7 +281,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <div className="ev-diff-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-heading ev-diff-title">Every listing is checked.<br />Expired ones come down.</div>
+            <div className="ev-heading ev-diff-title">Every listing is checked.{' '}<br />Expired ones come down.</div>
             <p className="ev-sub ev-diff-sub">
               The big aggregators list millions of scholarships, many expired or never open to you.
               Elevaid lists fewer, checks each link, and matches only AUC students.
@@ -314,7 +312,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <div className="ev-founder-wrap">
           <div className="ev-section ev-container">
-            <div className="ev-heading ev-founder-title">Built by a Morehouse senior<br />for AUC students.</div>
+            <div className="ev-heading ev-founder-title">Built by a Morehouse senior{' '}<br />for AUC students.</div>
             <div className="ev-founder-body">
               <p>
                 Students at Morehouse, Spelman, Clark Atlanta, and Morris Brown qualify for
@@ -347,15 +345,15 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
         </div>
 
         <div className="ev-cta-bottom">
-          <h2>See your matches before<br />their deadlines pass.</h2>
+          <h2>See your matches before{' '}<br />their deadlines pass.</h2>
           <p>Create a free account, build your profile in about two minutes, and see every verified scholarship you qualify for.</p>
           <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
-            Create free account to see my matches <ArrowRight size={15} />
+            <span>Create free account<span className="ev-hide-sm"> to see my matches</span></span> <ArrowRight size={15} />
           </button>
           <div className="ev-cta-note">Exclusively for Morehouse, Spelman, Clark Atlanta & Morris Brown students.</div>
         </div>
 
-        <div className="ev-foot">
+        <div className="ev-foot ev-foot-landing">
           <div className="ev-logo ev-logo-ink">
             <span className="ev-logo-mark"><GraduationCap size={16} strokeWidth={2.25} /></span>
             <span>Elevaid</span>

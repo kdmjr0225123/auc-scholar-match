@@ -40,6 +40,8 @@ export default function Invite() {
   const navigate = useNavigate();
   const [invite, setInvite] = useState<InviteState>({ status: 'loading' });
   const [form, setForm] = useState({ first: '', last: '', school: '' as School | '', major: '', year: '', gpa: '', email: '', password: '' });
+  const [hasAccount, setHasAccount] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,15 +72,22 @@ export default function Invite() {
     setError('');
     setBusy(true);
     try {
-      if (!user) {
+      if (!user && hasAccount) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: form.email.trim(), password: form.password,
+        });
+        if (signInError) throw signInError;
+      } else if (!user) {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: form.email.trim(), password: form.password,
           options: { data: { first_name: form.first, last_name: form.last } },
         });
         if (signUpError) {
-          throw new Error(/already/i.test(signUpError.message)
-            ? 'You already have an account with that email. Sign in, then open this link again.'
-            : signUpError.message);
+          if (/already/i.test(signUpError.message)) {
+            setHasAccount(true);
+            throw new Error('You already have an account with that email. Enter its password to claim your spot.');
+          }
+          throw signUpError;
         }
         if (!data.session) throw new Error('Confirm your email, then open this link again.');
       }
@@ -114,23 +123,26 @@ export default function Invite() {
         .inv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
         .inv-error { color: #FFB4B4; font-size: 0.85rem; line-height: 1.5; }
         .inv-note { color: var(--ev-text-muted); font-size: 0.78rem; line-height: 1.5; }
+        .inv-form label.inv-check { display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
+        .inv-switch { background: none; border: 0; padding: 0; font: inherit; color: var(--ev-gold); text-decoration: underline; cursor: pointer; }
         .inv-page a.inv-link { color: var(--ev-gold); }
       `}</style>
       <main className="inv-wrap">
         <div className="inv-head">
           <Link className="ev-logo" to="/" style={{ color: '#fff' }}>
             <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-            <span><em className="ev-logo-em">Elev</em>aid</span>
+            <span>Elevaid</span>
           </Link>
           {open && <span className="inv-num">Founding member {open.member_number} of 25</span>}
         </div>
 
-        {(invite.status === 'loading' || authLoading) && <div className="ev-spinner" role="status" aria-label="Loading your invite" />}
+        {(invite.status === 'loading' || authLoading) && <div className="ev-spinner" style={{ margin: '30vh auto 0' }} role="status" aria-label="Loading your invite" />}
 
         {!open && invite.status !== 'loading' && !authLoading && (
           <>
             <h1>{MESSAGES[invite.status as keyof typeof MESSAGES][0]}</h1>
             <p className="inv-lead">{MESSAGES[invite.status as keyof typeof MESSAGES][1]}</p>
+            {invite.status !== 'claimed' && <p style={{ marginTop: '1.25rem' }}><Link className="inv-link" to="/">Go to Elevaid</Link></p>}
             {invite.status === 'claimed' && <p style={{ marginTop: '1.25rem' }}><Link className="inv-link" to="/auth?mode=signin">Sign in</Link></p>}
           </>
         )}
@@ -183,12 +195,25 @@ export default function Invite() {
               ) : (
                 <>
                   <label>Email<input className="ev-input" required type="email" autoComplete="email" value={form.email} onChange={set('email')} /></label>
-                  <label>Create a password<input className="ev-input" required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
+                  <label>{hasAccount ? 'Password' : 'Create a password'}<input className="ev-input" required type="password" minLength={hasAccount ? undefined : 8} autoComplete={hasAccount ? 'current-password' : 'new-password'} value={form.password} onChange={set('password')} /></label>
+                  <p className="inv-note">
+                    {hasAccount ? 'New to Elevaid? ' : 'Already have an Elevaid account? '}
+                    <button type="button" className="inv-switch" onClick={() => { setHasAccount(v => !v); setError(''); }}>
+                      {hasAccount ? 'Create an account' : 'Use it to claim your spot'}
+                    </button>
+                    {hasAccount && <> · <Link className="inv-link" to="/auth?mode=signin">Forgot password?</Link></>}
+                  </p>
+                  {!hasAccount && (
+                    <label className="inv-check">
+                      <input type="checkbox" required checked={ageConfirmed} onChange={e => setAgeConfirmed(e.target.checked)} />
+                      <span>I confirm I am at least 13 years old.</span>
+                    </label>
+                  )}
                 </>
               )}
               {error && <p className="inv-error" role="alert">{error}</p>}
               <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '0.95rem' }} disabled={busy || isOwner}>
-                {isOwner ? 'Preview only: you are signed in as the owner' : busy ? 'Setting up your account' : <>Claim my spot <ArrowRight size={15} /></>}
+                {isOwner ? 'Preview only: you are signed in as the owner' : busy ? (hasAccount ? 'Claiming your spot' : 'Setting up your account') : <>Claim my spot <ArrowRight size={15} /></>}
               </button>
               <p className="inv-note">We set this page up with your first name, school, major and class. Nothing you type here is saved until you claim your spot.</p>
               <p className="inv-note">One measurement note: because the Founding Circle is a pilot, your in-app activity (matches viewed, applications marked, Pro checks run) is linked to your account so we can tell whether Elevaid actually helps students apply and win. It never includes your name or email in analytics, never your GPA, resume or essay text, and schools only ever see anonymous totals. Details in the <Link className="inv-link" to="/privacy">Privacy Policy</Link>.</p>

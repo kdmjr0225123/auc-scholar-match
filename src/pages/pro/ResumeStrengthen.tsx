@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Loader2, Target, TrendingUp, GraduationCap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ProLayout, ScoreRing } from '@/components/pro/ProLayout';
-import { invokePro } from '@/lib/proClient';
+import { ApplicationFacts } from '@/components/pro/ApplicationFacts';
+import { previewSuffix } from '@/lib/preview';
+import { scoredCriteria } from '@/lib/proCoaching';
+import { fitOf, formatWhen, invokePro } from '@/lib/proClient';
 import { track } from '@/lib/analytics';
 import type { Scholarship, ScholarshipResumeReview } from '@/types/database';
 
@@ -23,11 +26,13 @@ export default function ResumeStrengthen() {
 
 function ResumeStrengthenContent() {
   const { scholarshipId } = useParams<{ scholarshipId: string }>();
+  const pv = previewSuffix(useLocation().search);
   const { user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [scholarship, setScholarship] = useState<Scholarship | null>(null);
   const [hasProfilePdf, setHasProfilePdf] = useState(false);
+  const [hasOtherFile, setHasOtherFile] = useState(false);
   const [reviews, setReviews] = useState<ScholarshipResumeReview[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [source, setSource] = useState<'profile_pdf' | 'pasted'>('profile_pdf');
@@ -48,6 +53,7 @@ function ResumeStrengthenContent() {
       setScholarship(sRes.data as Scholarship | null);
       const pdf = !!pRes.data?.resume_url && String(pRes.data.resume_url).toLowerCase().endsWith('.pdf');
       setHasProfilePdf(pdf);
+      setHasOtherFile(!!pRes.data?.resume_url && !pdf);
       setSource(pdf ? 'profile_pdf' : 'pasted');
       const list = (rRes.data ?? []) as ScholarshipResumeReview[];
       setReviews(list);
@@ -81,9 +87,9 @@ function ResumeStrengthenContent() {
       return;
     }
     if (latest) {
-      track('resume_strengthen_rerun', { fit_score: data.review.fit_score, score_delta: data.review.fit_score - latest.fit_score });
+      track('resume_strengthen_rerun', { fit_score: fitOf(data.review), score_delta: (fitOf(data.review) ?? 0) - (fitOf(latest) ?? 0) });
     } else {
-      track('resume_strengthen_run', { fit_score: data.review.fit_score, flag_count: data.review.flags?.length ?? 0, scholarship_amount: scholarship?.award_amount ?? null });
+      track('resume_strengthen_run', { fit_score: fitOf(data.review), flag_count: data.review.flags?.length ?? 0, scholarship_amount: scholarship?.award_amount ?? null });
     }
     setReviews(prev => [data.review, ...prev]);
     setSelectedId(data.review.id);
@@ -99,6 +105,8 @@ function ResumeStrengthenContent() {
         We read what {scholarship.provider || 'this provider'} is looking for and check where your resume shows it.
         You make the edits; we check again and show what improved.
       </p>
+
+      <ApplicationFacts scholarship={scholarship} />
 
       <div className="ev-card-light pro-card">
         <div className="pro-actions" role="radiogroup" aria-label="Resume source" style={{ marginBottom: '0.75rem' }}>
@@ -121,8 +129,16 @@ function ResumeStrengthenContent() {
             aria-label="Resume text"
           />
         )}
+        {!hasProfilePdf && (
+          <p className="pro-hint" style={{ margin: '0.5rem 0 0' }}>
+            {hasOtherFile ? 'The resume on your profile isn’t a PDF, so paste the text here or ' : 'Paste your resume text, or '}
+            <Link className="pro-link" to={`/profile${pv}`}>upload a PDF on your profile</Link>.
+          </p>
+        )}
         {source === 'profile_pdf' && latest && (
-          <p className="pro-hint" style={{ marginBottom: 0 }}>Upload your edited PDF on your Profile page, then check again.</p>
+          <p className="pro-hint" style={{ marginBottom: 0 }}>
+            Edited it? <Link className="pro-link" to={`/profile${pv}`}>Upload the new PDF on your profile</Link>, then check again.
+          </p>
         )}
         <div className="pro-actions" style={{ marginTop: '0.9rem' }}>
           <button className="ev-btn ev-btn-primary" onClick={run} disabled={running}>
@@ -133,7 +149,7 @@ function ResumeStrengthenContent() {
         </div>
       </div>
 
-      {review && <ReviewView review={review} />}
+      {review && <ReviewView review={review} previous={reviews.find(r => r.id === review.previous_review_id) ?? null} />}
 
       {reviews.length > 1 && (
         <>
@@ -141,8 +157,8 @@ function ResumeStrengthenContent() {
           <div className="pro-history">
             {reviews.map((r, i) => (
               <button key={r.id} className={`pro-history-item${r.id === review?.id ? ' active' : ''}`} onClick={() => setSelectedId(r.id)}>
-                <span>Check {reviews.length - i} · {new Date(r.created_at).toLocaleString()}</span>
-                <span>Fit {r.fit_score}</span>
+                <span>Check {reviews.length - i} · {formatWhen(r.created_at)}</span>
+                <span>{fitOf(r) === null ? 'No score' : `Fit ${fitOf(r)}`}</span>
               </button>
             ))}
           </div>
@@ -152,21 +168,36 @@ function ResumeStrengthenContent() {
   );
 }
 
-function ReviewView({ review }: { review: ScholarshipResumeReview }) {
+/** Rule tags come through raw: "stem, social_science" reads "STEM, social science". */
+const readable = (detail: string) => detail.replace(/_/g, ' ').replace(/\bstem\b/gi, 'STEM');
+
+function ReviewView({ review, previous }: { review: ScholarshipResumeReview; previous: ScholarshipResumeReview | null }) {
+  const fit = fitOf(review);
+  const prevFit = previous && fitOf(previous);
+  const scoredOn = scoredCriteria(review.criteria_map, review.gpa_advice.decision).map(c => c.label.toLowerCase());
+  // A red "missing" on something the scholarship never asks about sends
+  // students after the wrong fix, so those are named in one line instead.
+  const asked = review.criteria_map.filter(c => c.emphasis !== 'not_mentioned');
+  const notAsked = review.criteria_map.filter(c => c.emphasis === 'not_mentioned');
   const imp = review.improvement;
   return (
     <>
       <div className="ev-card-light pro-card">
         <div className="pro-score">
-          <ScoreRing score={review.fit_score} label="fit" />
+          {fit !== null && <ScoreRing score={fit} label="fit" />}
           <div className="pro-score-text">{review.summary}</div>
+        </div>
+        <div className="pro-meta">
+          {fit === null
+            ? 'No fit score: this listing doesn’t say what it wants to see on a resume. The notes below still apply.'
+            : `Scored only on what this listing asks a resume to show: ${scoredOn.join(', ')}.`}
         </div>
       </div>
 
       {imp && (
         <div className="ev-card-light pro-card">
           <div className="pro-tile-title" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <TrendingUp size={16} /> Since your last check: fit {imp.fit_from} to {imp.fit_to}
+            <TrendingUp size={16} /> Since your last check{fit !== null && prevFit !== null && prevFit !== fit ? `: fit ${prevFit} to ${fit}` : ''}
           </div>
           {imp.criteria.improved.length > 0 && (
             <p className="pro-note-comment" style={{ marginTop: '0.5rem' }}>
@@ -193,14 +224,16 @@ function ReviewView({ review }: { review: ScholarshipResumeReview }) {
       </div>
 
       <div className="pro-section-label">What this scholarship looks for</div>
-      {review.criteria_map.map(c => (
-        <div key={c.key} className="ev-card-light pro-card" style={{ opacity: c.emphasis === 'not_mentioned' ? 0.75 : 1 }}>
+      {asked.map(c => (
+        <div key={c.key} className="ev-card-light pro-card">
           <div className="pro-note-top">
             <b style={{ fontSize: '0.88rem' }}>{c.label}</b>
             <span className="pro-pill">{EMPHASIS_LABEL[c.emphasis]}</span>
-            <span className={`pro-pill ${c.coverage}`}>{c.coverage}</span>
+            {c.key === 'need'
+              ? <span className="pro-pill">Goes on the application, not your resume</span>
+              : <span className={`pro-pill ${c.coverage}`}>{c.coverage}</span>}
           </div>
-          {c.detail && <div className="pro-hint">{c.detail}</div>}
+          {c.detail && <div className="pro-hint">{readable(c.detail)}</div>}
           {c.note && <p className="pro-note-comment" style={{ marginTop: '0.4rem' }}>{c.note}</p>}
           {c.evidence.length > 0 && (
             <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.1rem' }}>
@@ -209,8 +242,13 @@ function ReviewView({ review }: { review: ScholarshipResumeReview }) {
           )}
         </div>
       ))}
+      {notAsked.length > 0 && (
+        <p className="pro-hint" style={{ margin: 0 }}>
+          The listing doesn't mention: {notAsked.map(c => c.label.toLowerCase()).join(', ')}.
+        </p>
+      )}
 
-      <div className="pro-section-label">What to fix, most important first</div>
+      {review.flags.length > 0 && <div className="pro-section-label">What to fix, most important first</div>}
       {review.flags.map((f, i) => (
         <div key={i} className="ev-card-light pro-card">
           <div className="pro-note-top">
@@ -226,8 +264,7 @@ function ReviewView({ review }: { review: ScholarshipResumeReview }) {
       ))}
 
       <div className="pro-meta">
-        Fit score is calculated from how well your resume covers each criterion, weighted by how much this scholarship
-        cares about it. Rubric {review.rubric_version}. We coach; we don't write your resume.
+        Requirements count more than things the listing only mentions. We coach; we don't write your resume.
       </div>
     </>
   );

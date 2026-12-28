@@ -185,7 +185,7 @@ export default function Auth() {
                 <div className="ev-field">
                   <label className="ev-label" htmlFor="forgot-email">Email address</label>
                   <input
-                    id="forgot-email" className="ev-input" type="email" placeholder="Email address"
+                    id="forgot-email" className="ev-input" type="email" placeholder="you@example.com"
                     value={forgot.email} onChange={e => setForgot(f => ({ ...f, email: e.target.value, error: null }))}
                     autoComplete="email" disabled={forgot.loading} autoFocus
                   />
@@ -221,21 +221,21 @@ export default function Auth() {
               <div className="auth-row">
                 <div className="ev-field">
                   <label className="ev-label" htmlFor="firstName">First name</label>
-                  <input id="firstName" className="ev-input" type="text" placeholder="First name" value={form.firstName} onChange={set('firstName')} autoComplete="given-name" />
+                  <input id="firstName" className="ev-input" type="text" value={form.firstName} onChange={set('firstName')} autoComplete="given-name" />
                 </div>
                 <div className="ev-field">
                   <label className="ev-label" htmlFor="lastName">Last name</label>
-                  <input id="lastName" className="ev-input" type="text" placeholder="Last name" value={form.lastName} onChange={set('lastName')} autoComplete="family-name" />
+                  <input id="lastName" className="ev-input" type="text" value={form.lastName} onChange={set('lastName')} autoComplete="family-name" />
                 </div>
               </div>
             )}
             <div className="ev-field auth-field-gap">
               <label className="ev-label" htmlFor="email">Email address</label>
-              <input id="email" className="ev-input" type="email" placeholder="Email address" value={form.email} onChange={set('email')} autoComplete="email" />
+              <input id="email" className="ev-input" type="email" placeholder="you@example.com" value={form.email} onChange={set('email')} autoComplete="email" />
             </div>
             <div className="ev-field">
               <label className="ev-label" htmlFor="password">Password</label>
-              <input id="password" className="ev-input" type="password" placeholder="Password" value={form.password} onChange={set('password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} aria-describedby={mode === 'signup' ? 'password-hint' : undefined} />
+              <input id="password" className="ev-input" type="password" value={form.password} onChange={set('password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} aria-describedby={mode === 'signup' ? 'password-hint' : undefined} />
             </div>
             {mode === 'signup' && (
               <div className="auth-hint" id="password-hint">At least 8 characters.</div>
@@ -247,20 +247,19 @@ export default function Auth() {
             )}
 
             {mode === 'signup' && (
-              <label htmlFor="age-confirm" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', margin: '0.25rem 0 0.75rem', cursor: 'pointer' }}>
+              <label htmlFor="age-confirm" className="auth-check">
                 <input
                   id="age-confirm"
                   type="checkbox"
                   checked={ageConfirmed}
                   onChange={e => setAgeConfirmed(e.target.checked)}
                   required
-                  style={{ marginTop: '0.15rem' }}
                 />
                 <span>I confirm I am at least 13 years old.</span>
               </label>
             )}
             <button type="submit" className="ev-btn ev-btn-primary ev-btn-block auth-submit" disabled={loading} >
-              {loading ? 'Loading…' : mode === 'signup' ? <>Continue <ArrowRight size={15} /></> : <>Sign In <ArrowRight size={15} /></>}
+              {loading ? 'Loading…' : mode === 'signup' ? <>Continue <ArrowRight size={15} /></> : <>Sign in <ArrowRight size={15} /></>}
             </button>
             {mode === 'signup' && (
               <div className="auth-legal">

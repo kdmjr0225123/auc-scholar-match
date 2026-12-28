@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Loader2, Save, MessageSquareText, History, ShieldCheck, AlertTriangle, TrendingUp } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ProLayout, ScoreRing } from '@/components/pro/ProLayout';
-import { invokePro } from '@/lib/proClient';
+import { ApplicationFacts } from '@/components/pro/ApplicationFacts';
+import { formatWhen, invokePro } from '@/lib/proClient';
 import { track } from '@/lib/analytics';
 import { countWords, findAnchorSpan, findStoryOveruse, wordLimitStatus, type StoryUse } from '@/lib/proCoaching';
-import type { Essay, EssayCritique, EssayDraft, EssayDraftKind, EssayNote, StudentStory } from '@/types/database';
+import type { Essay, EssayCritique, EssayDraft, EssayDraftKind, EssayNote, Scholarship, StudentStory } from '@/types/database';
 
 const CATEGORY_LABEL: Record<string, string> = {
   answers_prompt: 'Answers the prompt',
@@ -27,7 +28,9 @@ const LENGTH_LABEL: Record<string, string> = { over: 'Over the limit', short: 'W
 
 // Many-to-one embeds come back as objects; supabase-js types them as arrays.
 type StoryLinkRow = { story_id: string; essay_id: string; essays: { scholarships: { provider: string } | null } | null };
-type EssayWithScholarship = Essay & { scholarships: { name: string; provider: string } | null };
+type EssayWithScholarship = Essay & {
+  scholarships: Pick<Scholarship, 'id' | 'name' | 'provider' | 'deadline' | 'application_url' | 'application_requirements' | 'link_status'> | null;
+};
 
 export default function EssayWorkspace() {
   return (
@@ -58,7 +61,7 @@ function EssayWorkspaceContent() {
     if (!user || !essayId) return;
     (async () => {
       const [eRes, dRes, cRes, sRes, lRes] = await Promise.all([
-        supabase.from('essays').select('*, scholarships (name, provider)').eq('id', essayId).maybeSingle(),
+        supabase.from('essays').select('*, scholarships (id, name, provider, deadline, application_url, application_requirements, link_status)').eq('id', essayId).maybeSingle(),
         supabase.from('essay_drafts').select('*').eq('essay_id', essayId).order('version', { ascending: false }),
         supabase.from('essay_critiques').select('*').eq('essay_id', essayId).order('created_at', { ascending: false }),
         supabase.from('student_stories').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
@@ -119,6 +122,22 @@ function EssayWorkspaceContent() {
     return draft;
   };
 
+  // Leaving with unsaved writing (Back, a swipe, another link) saves it as a
+  // version; closing the tab can't save, so the browser asks first.
+  const leaving = useRef({ unsaved: false, busy: false, save: saveDraft });
+  leaving.current = { unsaved: !loading && !!unsaved && !!text.trim(), busy: !!busy, save: saveDraft };
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (leaving.current.unsaved) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      const { unsaved: pending, busy: saving, save } = leaving.current;
+      if (pending && !saving) void save().then(d => { if (d) toast({ title: `Saved your changes as version ${d.version}` }); });
+    };
+  }, [toast]);
+
   const onSave = async () => {
     setBusy('save');
     const d = await saveDraft();
@@ -176,6 +195,7 @@ function EssayWorkspaceContent() {
         {essay.scholarships ? `${essay.scholarships.name} · ${essay.scholarships.provider}` : 'Not linked to a scholarship'}
         {essay.word_limit ? ` · ${essay.word_limit} word limit` : ''}
       </p>
+      {essay.scholarships && <ApplicationFacts scholarship={essay.scholarships} />}
       <div className="ev-card-light pro-card">
         <div className="pro-label" style={{ marginBottom: '0.35rem' }}>Prompt</div>
         <div className="pro-note-comment" style={{ whiteSpace: 'pre-wrap' }}>{essay.prompt}</div>
@@ -210,7 +230,7 @@ function EssayWorkspaceContent() {
             />
             <div className="pro-actions" style={{ justifyContent: 'space-between', marginTop: '0.5rem' }}>
               <span className={`pro-hint${lengthStatus === 'over' ? ' warn' : ''}`}>
-                {words} words{essay.word_limit ? ` of ${essay.word_limit}` : ''} · {LENGTH_LABEL[lengthStatus]}
+                {words} words{kind === 'draft' ? `${essay.word_limit ? ` of ${essay.word_limit}` : ''} · ${LENGTH_LABEL[lengthStatus]}` : ''}
               </span>
               <div className="pro-actions">
                 <button className="ev-btn ev-btn-outline-light" onClick={onSave} disabled={!!busy || !unsaved}>
@@ -221,6 +241,7 @@ function EssayWorkspaceContent() {
                 </button>
               </div>
             </div>
+            {busy === 'critique' && <p className="pro-hint" role="status">Reading your {kind}. This takes about 15 seconds.</p>}
           </div>
 
           <div>
@@ -236,7 +257,10 @@ function EssayWorkspaceContent() {
               <div className="pro-list">
                 {stories.map(s => (
                   <label key={s.id} className="pro-row" style={{ cursor: 'pointer' }}>
-                    <span>{s.title}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontWeight: 600 }}>{s.title}</span>
+                      {s.summary && <span className="pro-row-meta" style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{s.summary}</span>}
+                    </span>
                     <input type="checkbox" checked={linkedStoryIds.has(s.id)} onChange={() => toggleStory(s.id)} />
                   </label>
                 ))}
@@ -252,7 +276,7 @@ function EssayWorkspaceContent() {
               </div>
             ))}
 
-            <DraftHistory drafts={drafts} critiques={critiques} activeId={viewDraft?.id ?? null} onPick={id => { setViewDraftId(id); if (critiques.some(c => c.draft_id === id)) setTab('critique'); }} />
+            <DraftHistory drafts={drafts} critiques={critiques} activeId={viewDraft?.id ?? null} onPick={id => { setViewDraftId(id); setActiveNote(null); setTab('critique'); }} />
           </div>
         </div>
       ) : (
@@ -378,7 +402,7 @@ function CritiquePanel({ critique, active, onPick }: { critique: EssayCritique; 
       ))}
       <div className="pro-meta">
         Overall score is a fixed formula over the four categories, capped if the essay is over or far under the limit.
-        Rubric {critique.rubric_version}.{g.redactions ? ` ${g.redactions} suggested sentence${g.redactions === 1 ? ' was' : 's were'} removed to keep the writing yours.` : ''}
+        {g.redactions ? ` ${g.redactions} suggested sentence${g.redactions === 1 ? ' was' : 's were'} removed to keep the writing yours.` : ''}
       </div>
     </>
   );
@@ -394,7 +418,7 @@ function DraftHistory({ drafts, critiques, activeId, onPick }: { drafts: EssayDr
           const c = critiques.find(x => x.draft_id === d.id);
           return (
             <button key={d.id} className={`pro-history-item${d.id === activeId ? ' active' : ''}`} onClick={() => onPick(d.id)}>
-              <span>v{d.version} {d.kind === 'outline' ? 'outline' : 'draft'} · {d.word_count} words · {new Date(d.created_at).toLocaleString()}</span>
+              <span>v{d.version} {d.kind === 'outline' ? 'outline' : 'draft'} · {d.word_count} words · {formatWhen(d.created_at)}</span>
               <span>{c ? c.overall_score : ''}</span>
             </button>
           );

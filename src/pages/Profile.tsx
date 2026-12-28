@@ -29,6 +29,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [majorSearch, setMajorSearch] = useState('');
+  const [savedMajor, setSavedMajor] = useState('');
   const [form, setForm] = useState({
     first_name: '', last_name: '', school: '', major: '', graduation_year: '', gpa: '3.0',
   });
@@ -53,6 +54,7 @@ export default function Profile() {
           graduation_year: data.graduation_year?.toString() || '',
           gpa: data.gpa?.toString() || '3.0',
         });
+        setSavedMajor(data.major || '');
         setResumePath(data.resume_url || null);
       }
       if (error) console.error('Error fetching profile:', error);
@@ -168,9 +170,10 @@ export default function Profile() {
     }
   };
 
-  const filteredMajors = MAJORS.filter(m =>
-    m.toLowerCase().includes(majorSearch.toLowerCase())
-  );
+  // The saved major goes first so it is visible without scrolling the list.
+  const filteredMajors = MAJORS
+    .filter(m => m.toLowerCase().includes(majorSearch.toLowerCase()))
+    .sort((a, b) => Number(b === savedMajor) - Number(a === savedMajor));
 
   // Derived straight from this student's own selected school — never cached,
   // never shared across sessions. Falls back to the neutral gold/navy theme
@@ -189,11 +192,12 @@ export default function Profile() {
     <>
       <style>{`
         .pr-bg { padding-bottom: 3rem; }
-        .pr-header { padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1.5rem 1rem; display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid var(--ev-border); transition: background 0.25s ease, border-color 0.25s ease; }
-        .pr-school-tag { font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--ev-radius-full); margin-left: 0.25rem; }
-        .pr-back { background: none; border: none; color: var(--ev-text-faint); cursor: pointer; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0; }
+        .pr-header { padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1.5rem 1rem; display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid var(--ev-border); transition: border-color 0.25s ease; }
+        .pr-school-tag { font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: var(--ev-radius-full); letter-spacing: 0; }
+        @media (max-width: 359px) { .pr-school-tag { display: none; } .pr-header { padding-left: 1rem; padding-right: 1rem; } }
+        .pr-back { background: none; border: none; color: var(--ev-text-muted); cursor: pointer; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; min-height: 44px; }
         .pr-back:hover { color: #fff; }
-        .pr-title { font-family: var(--ev-font-display); font-size: 1.05rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+        .pr-title { display: inline-flex; align-items: center; gap: 0.6rem; white-space: nowrap; font-family: var(--ev-font-display); font-size: 1.05rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
         .pr-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; max-width: 560px; margin: 0 auto; }
         .pr-section { display: flex; flex-direction: column; gap: 0.5rem; }
         .pr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
@@ -203,7 +207,7 @@ export default function Profile() {
         .pr-school-name { font-size: 0.78rem; font-weight: 700; color: #fff; font-family: var(--ev-font-display); }
         .pr-major-list { display: flex; flex-direction: column; gap: 0.4rem; max-height: 260px; overflow-y: auto; scrollbar-width: none; margin-top: 0.5rem; }
         .pr-major-list::-webkit-scrollbar { display: none; }
-        .pr-major-btn { border: 1px solid var(--ev-border); border-radius: var(--ev-radius-sm); padding: 0.75rem 1rem; cursor: pointer; text-align: left; font-size: 0.88rem; font-weight: 500; color: var(--ev-text-muted); background: var(--ev-surface); transition: all 0.15s; }
+        .pr-major-btn { border: 1px solid var(--ev-border); border-radius: var(--ev-radius-md); padding: 0.75rem 1rem; cursor: pointer; text-align: left; font-size: 0.88rem; font-weight: 500; color: var(--ev-text-muted); background: var(--ev-surface); transition: all 0.15s; }
         .pr-major-btn.selected { background: var(--ev-gold-soft); border-color: var(--ev-gold-border); color: #fff; }
         .pr-year-list { display: flex; flex-direction: column; gap: 0.5rem; }
         .pr-year-btn { border: 1px solid var(--ev-border); border-radius: var(--ev-radius-md); padding: 0.9rem 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s; background: var(--ev-surface); }
@@ -233,7 +237,7 @@ export default function Profile() {
           color: var(--ev-gold); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
         .pr-resume-name { font-size: 0.85rem; font-weight: 700; color: #fff; }
-        .pr-resume-status { font-size: 0.72rem; color: var(--ev-success); }
+        .pr-resume-status { font-size: 0.72rem; color: #4CC38A; }
         .pr-resume-actions { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; }
         .pr-resume-action {
           background: none; border: 1px solid var(--ev-border); border-radius: var(--ev-radius-sm);
@@ -268,7 +272,6 @@ export default function Profile() {
         <div
           className="pr-header"
           style={{
-            background: theme ? theme.gradient : undefined,
             borderBottomColor: theme ? theme.light : 'var(--ev-border)',
           }}
         >
@@ -276,14 +279,14 @@ export default function Profile() {
             <ArrowLeft size={15} /> Back
           </button>
           <div className="pr-title">
-            Edit Profile
+            Edit profile
             {theme && (
               <span className="pr-school-tag" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)' }}>
                 {theme.short}
               </span>
             )}
           </div>
-          <button className="ev-btn ev-btn-primary" style={{ marginLeft: 'auto', padding: '0.55rem 1.1rem', fontSize: '0.85rem' }} onClick={handleSave} disabled={saving}>
+          <button className="ev-btn ev-btn-primary" style={{ marginLeft: 'auto', padding: '0.55rem 1.1rem', minHeight: 44 }} onClick={handleSave} disabled={saving}>
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
@@ -368,7 +371,7 @@ export default function Profile() {
           <div className="pr-section">
             <div className="ev-label">Resume</div>
             <div className="pr-resume-hint">
-              Keep one resume on file so you don't have to attach it every time you apply. We'll also use this for the upcoming resume review tool.
+              Keep one resume on file so you don't have to attach it every time you apply. Resume review reads this file too.
             </div>
             <input
               ref={resumeInputRef}
@@ -410,7 +413,7 @@ export default function Profile() {
             <Star size={19} strokeWidth={2.25} />
             Matches
           </Link>
-          <Link className="pr-tab active" to={`/profile${pv}`} style={{ color: theme ? theme.light : '#fff' }}>
+          <Link className="pr-tab active" to={`/profile${pv}`} >
             <User size={19} strokeWidth={2.25} />
             Profile
           </Link>

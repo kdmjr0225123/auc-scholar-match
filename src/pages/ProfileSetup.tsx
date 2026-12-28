@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
-import { GraduationCap, Check, Loader2 } from 'lucide-react';
+import { GraduationCap, Check, Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { MAJORS } from '@/constants/majors';
 import { SCHOOL_THEME } from '@/lib/schoolTheme';
 import { track } from '@/lib/analytics';
@@ -33,9 +33,11 @@ export default function ProfileSetup() {
   const [majorSearch, setMajorSearch] = useState('');
 
   const currentStep = STEPS[step];
-  const progress = (step / (STEPS.length - 1)) * 100;
+  const progress = ((step + 1) / (STEPS.length - 1)) * 100;
 
   const next = () => setStep(s => Math.min(s + 1, STEPS.length - 1));
+
+  const back = () => setStep(s => Math.max(s - 1, 0));
 
   const selectingRef = useRef(false);
   const select = (key: string, value: string) => {
@@ -107,9 +109,12 @@ export default function ProfileSetup() {
   return (
     <>
       <style>{`
-        .ob-header { padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1.5rem 0; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+        .ob-header { padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) 1.5rem 0; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+        .ob-step-nav { display: flex; align-items: center; gap: 1rem; min-height: 44px; }
+        .ob-back { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0 0.25rem; background: none; border: none; cursor: pointer; font-family: var(--ev-font-body); font-size: 0.82rem; font-weight: 600; color: var(--ev-text-muted); }
+        .ob-back:hover { color: #fff; }
         .ob-step-info { font-size: 0.72rem; color: var(--ev-text-faint); }
-        .ob-progress { margin: 1rem 1.5rem 0; height: 3px; background: var(--ev-border); border-radius: 100px; overflow: hidden; }
+        .ob-progress { margin: 0.5rem 1.5rem 0; height: 3px; background: var(--ev-border); border-radius: 100px; overflow: hidden; }
         .ob-progress-fill { height: 100%; background: var(--ev-gold); border-radius: 100px; transition: width 0.4s cubic-bezier(0.16,1,0.3,1); }
         .ob-content { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2rem 1.5rem; position: relative; z-index: 1; max-width: 440px; margin: 0 auto; width: 100%; }
         .ob-question { font-family: var(--ev-font-display); font-size: clamp(1.4rem, 6vw, 1.9rem); font-weight: 700; color: #fff; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 0.5rem; }
@@ -151,9 +156,14 @@ export default function ProfileSetup() {
             <div className="ob-header">
               <span className="ev-logo" style={{ color: '#fff' }}>
                 <span className="ev-logo-mark"><GraduationCap size={14} strokeWidth={2.25} /></span>
-                <span><em className="ev-logo-em">Elev</em>aid</span>
+                <span>Elevaid</span>
               </span>
-              <div className="ob-step-info">{step + 1} of {STEPS.length - 1}</div>
+              <div className="ob-step-nav">
+                {step > 0 && (
+                  <button type="button" className="ob-back" onClick={back}><ArrowLeft size={14} /> Back</button>
+                )}
+                <div className="ob-step-info">{step + 1} of {STEPS.length - 1}</div>
+              </div>
             </div>
             <div className="ob-progress">
               <div className="ob-progress-fill" style={{ width: `${progress}%` }} />
@@ -185,7 +195,7 @@ export default function ProfileSetup() {
                 <input id="last_name" className="ev-input" type="text" placeholder="Last name" value={form.last_name} onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
               </div>
             </div>
-            <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '0.9rem' }} onClick={next} disabled={!form.first_name || !form.last_name}>Continue →</button>
+            <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '0.9rem' }} onClick={next} disabled={!form.first_name || !form.last_name}>Continue <ArrowRight size={15} /></button>
           </div>
         )}
 
@@ -267,7 +277,7 @@ export default function ProfileSetup() {
             </div>
 
             <button className="ev-btn ev-btn-primary ev-btn-block" style={{ padding: '1rem' }} onClick={handleSubmit}>
-              Find My Scholarships
+              Find my scholarships
             </button>
           </div>
         )}

@@ -18,7 +18,7 @@ import { getDocumentProxy } from "https://esm.sh/unpdf@0.12.1";
 import { extractResumeLayoutText } from "../_shared/resume-text.ts";
 import {
   CRITERION_KEYS,
-  PRO_RUBRIC_VERSION,
+  RESUME_RUBRIC_VERSION,
   adviseGpa,
   compareScores,
   computeFitScore,
@@ -26,6 +26,7 @@ import {
   deriveScholarshipCriteria,
   enforceNoRewrite,
   findAnchorSpan,
+  scoredCriteria,
   type CoverageStatus,
   type CriterionCoverage,
   type CriterionKey,
@@ -50,6 +51,7 @@ Tasks:
 Rules:
 - Never write replacement bullets, sentences or summaries. In "how_to_fix", say what to add or change and ask for the detail only the student knows (for example: "Add how many volunteers you coordinated and over what period"). An example phrase of at most 8 words is fine.
 - Anchors must be copied verbatim from the resume. If a flag is a gap with nothing to point at, use an empty anchor.
+- Never flag a criterion marked not_mentioned as a gap: the listing doesn't ask for it. Never tell the student to put financial need on a resume; it belongs on the application form.
 - Don't judge GPA display; the platform handles it.
 - Be specific to what's on the page and to this scholarship. Encouraging but honest.
 
@@ -60,7 +62,7 @@ Return ONLY JSON:
   "resolved_previous_flags": [<index>],
   "summary": "<two sentences on fit for this scholarship>"
 }
-Give 3 to 8 flags.`;
+Give up to 8 flags. Fewer is right when the resume already covers what is asked; don't invent problems.`;
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return (allowed as readonly string[]).includes(value as string) ? (value as T) : fallback;
@@ -176,6 +178,7 @@ serve(async (req: Request) => {
       return { ...c, label: criterionLabel(c.key), coverage, evidence, note: guard(m.note, 300) };
     });
 
+    const askable = new Set(scoredCriteria(criteria, gpaAdvice.decision).map((c) => c.key));
     let anchorsDropped = 0;
     const flags = (Array.isArray(parsed?.flags) ? parsed.flags : [])
       .slice(0, 12)
@@ -194,14 +197,21 @@ serve(async (req: Request) => {
         };
       })
       .filter((f: any) => f.issue)
+      // A gap in something the listing never asks for, or that a resume can't
+      // show, isn't a gap.
+      .filter((f: any) => f.kind !== "gap" || askable.has(f.criterion))
       .sort((a: any, b: any) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact))
       .slice(0, 8);
 
     const coverage: CriterionCoverage[] = criteriaMap.map((c) => ({ key: c.key, status: c.coverage }));
-    const fitScore = computeFitScore(criteria, coverage);
+    const fitScore = computeFitScore(criteria, coverage, gpaAdvice.decision);
 
     let improvement: Record<string, unknown> | null = null;
     if (previous) {
+      // Rescore the earlier check with today's formula, so a change in the
+      // formula never shows up as the student improving or slipping.
+      const prevMap = previous.criteria_map as any[];
+      const prevFit = computeFitScore(prevMap, prevMap.map((c) => ({ key: c.key, status: c.coverage })), previous.gpa_advice?.decision);
       const prevPoints = Object.fromEntries((previous.criteria_map as any[]).map((c) => [c.key, COVERAGE_POINTS[c.coverage as CoverageStatus] ?? 0]));
       const nextPoints = Object.fromEntries(criteriaMap.map((c) => [c.key, COVERAGE_POINTS[c.coverage]]));
       const resolvedIdx = new Set<number>(
@@ -210,8 +220,8 @@ serve(async (req: Request) => {
           .filter((n: number) => Number.isInteger(n) && n >= 0 && n < (previous.flags as any[]).length),
       );
       improvement = {
-        fit_from: previous.fit_score,
-        fit_to: fitScore,
+        fit_from: prevFit ?? 0,
+        fit_to: fitScore ?? 0,
         criteria: compareScores(prevPoints, nextPoints, 1),
         resolved_flags: (previous.flags as any[]).filter((_, i) => resolvedIdx.has(i)).map((f) => f.issue),
       };
@@ -227,7 +237,9 @@ serve(async (req: Request) => {
         previous_review_id: previous?.id ?? null,
         resume_source: resumeSource,
         resume_text: resumeText,
-        fit_score: fitScore,
+        // The column can't be null; the app recomputes from criteria_map and
+        // shows no score when the listing gives nothing to score on.
+        fit_score: fitScore ?? 0,
         criteria_map: criteriaMap,
         flags,
         gpa_advice: gpaAdvice,
@@ -235,7 +247,7 @@ serve(async (req: Request) => {
         summary,
         guardrail: { redactions, anchors_dropped: anchorsDropped },
         model: `groq/${GROQ_MODEL}`,
-        rubric_version: PRO_RUBRIC_VERSION,
+        rubric_version: RESUME_RUBRIC_VERSION,
       })
       .select()
       .single();
