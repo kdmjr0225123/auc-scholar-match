@@ -23,7 +23,9 @@
   --ev-danger: #F08A6B;           /* lightened for AA on navy */
   min-height: 100dvh;
   color-scheme: dark;
+  accent-color: var(--ev-gold);
 }
+.pro-room ul { list-style: disc; }
 .pro-wordmark {
   display: inline-flex; align-items: center; gap: 0.5rem;
   font-family: var(--ev-font-display); font-weight: 700; color: var(--ev-text);
@@ -54,7 +56,8 @@
   --ev-danger: #C2432E;
 }
 
-.pro-nav { padding: 0 1.5rem; padding-top: env(safe-area-inset-top, 0px); min-height: 60px; }
+/* Sticky, so it needs its own fill or the page scrolls through it. */
+.pro-nav { background: var(--ev-navy-deep); padding: 0 1.5rem; padding-top: env(safe-area-inset-top, 0px); min-height: 60px; }
 .pro-back {
   background: none; border: none; color: var(--ev-ink-faint); cursor: pointer; font-size: 0.82rem;
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0;
@@ -175,4 +178,16 @@
 .pro-next-step { font-size: 0.82rem; color: var(--ev-text); margin-top: 0.25rem; }
 .pro-progress-num { color: var(--ev-gold); font-weight: 700; font-variant-numeric: tabular-nums; }
 .pro-app-row { align-items: flex-start; }
-@media (max-width: 640px) { .pro-app-row { flex-direction: column; } }
+@media (max-width: 640px) {
+  .pro-app-row { flex-direction: column; align-items: stretch; }
+  .pro-app-row .pro-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .pro-app-row .ev-btn { width: 100%; }
+}
+
+/* Deadline, requirements and the link out to the real application */
+.pro-facts { font-size: 0.82rem; line-height: 1.5; color: var(--ev-ink-muted); margin-bottom: 1.25rem; max-width: 720px; }
+.pro-facts-top { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; color: var(--ev-ink); font-weight: 600; }
+.pro-facts p { margin: 0.35rem 0 0; }
+.pro-facts a, .pro-link { color: var(--ev-gold); text-decoration: none; font-weight: 600; }
+.pro-facts a { display: inline-flex; align-items: center; gap: 0.3rem; }
+.pro-facts a:hover, .pro-link:hover { text-decoration: underline; }

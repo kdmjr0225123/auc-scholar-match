@@ -6,6 +6,11 @@ export function scoreColor(score: number): string {
   return 'var(--ev-danger)';
 }
 
+/** "Dec 27, 3:00 PM": history rows don't need the year or seconds. */
+export function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /** Calls a Pro edge function and unwraps its error message (supabase-js hides the body). */
 export async function invokePro<T>(fn: string, body: Record<string, unknown>): Promise<{ data: T | null; message: string | null }> {
   const { data, error } = await supabase.functions.invoke(fn, { body });

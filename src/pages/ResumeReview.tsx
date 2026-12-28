@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import '@/styles/elevaid.css';
-import { ArrowLeft, Sparkles, RefreshCw, Loader2, FileText, AlertCircle, UploadCloud, ShieldCheck, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Loader2, FileText, AlertCircle, UploadCloud, ShieldCheck, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react';
 import { StudentProfile, ResumeReview as ResumeReviewRow, ReviewFixPriority, ResumeEdit } from '@/types/database';
 import { previewSuffix } from '@/lib/preview';
 import { useProAccess } from '@/hooks/useProAccess';
@@ -495,7 +495,7 @@ export default function ResumeReview() {
             <>
               {!review && (
                 <div className="rr-hero">
-                  <div className="rr-hero-icon"><Sparkles size={22} /></div>
+                  <div className="rr-hero-icon"><FileText size={22} /></div>
                   <div className="rr-title">Resume Review</div>
                   <p className="rr-sub">
                     Get a red-ink, line-by-line critique of the resume you have on file — tailored to your
@@ -571,7 +571,7 @@ export default function ResumeReview() {
 
                   {displayTailoredNote && (
                     <div className="rr-tailored">
-                      <Sparkles size={16} className="rr-tailored-icon" />
+                      <CheckCircle2 size={16} className="rr-tailored-icon" />
                       <div>
                         <div className="rr-tailored-label">For you, specifically</div>
                         <div className="rr-tailored-text">{displayTailoredNote}</div>
@@ -748,7 +748,7 @@ export default function ResumeReview() {
 
               <div className="rr-actions">
                 <button className="ev-btn ev-btn-dark" onClick={() => runReview()} disabled={running || replacing}>
-                  {running ? <Loader2 size={15} className="animate-spin" /> : review ? <RefreshCw size={15} /> : <Sparkles size={15} />}
+                  {running ? <Loader2 size={15} className="animate-spin" /> : review ? <RefreshCw size={15} /> : <FileText size={15} />}
                   {running ? 'Reviewing your resume…' : review ? 'Re-run Review' : 'Review My Resume'}
                 </button>
               </div>

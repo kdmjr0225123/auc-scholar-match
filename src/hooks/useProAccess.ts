@@ -26,5 +26,5 @@ export function useProAccess() {
 
   const entitlement = query.data ?? null;
   const active = !!entitlement && (!entitlement.expires_at || new Date(entitlement.expires_at) > new Date());
-  return { isPro: active, entitlement, loading: query.isLoading, error: query.error };
+  return { isPro: active, entitlement, loading: query.isLoading, error: query.error, retry: query.refetch };
 }
