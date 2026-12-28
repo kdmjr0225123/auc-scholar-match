@@ -97,13 +97,7 @@ export default function ResetPassword() {
         .rp-shell { display: flex; flex-direction: column; }
         .rp-bg {
           flex: 1; display: flex; align-items: center; justify-content: center;
-          padding: 2rem 16px; position: relative; overflow: hidden;
-        }
-        .rp-bg::before {
-          content: ''; position: absolute; top: -100px; left: 50%; transform: translateX(-50%);
-          width: 640px; max-width: 100%; height: 380px;
-          background: radial-gradient(ellipse, rgba(232,184,75,0.06) 0%, transparent 65%);
-          pointer-events: none;
+          padding: 2rem 1.25rem;
         }
         .rp-card {
           padding: 2.25rem 1.5rem 2rem; width: 100%; max-width: 420px;
@@ -111,7 +105,7 @@ export default function ResetPassword() {
         }
         @media (min-width: 480px) { .rp-card { padding: 2.5rem 2.25rem 2.25rem; } }
         .rp-top { margin-bottom: 2rem; }
-        .rp-h { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; margin-bottom: 0.3rem; }
+        .rp-h { font-family: var(--ev-font-display); font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 0.5rem; }
         .rp-sub { font-size: 0.85rem; color: rgba(255,255,255,0.8); margin-bottom: 1.5rem; line-height: 1.6; }
         .rp-err {
           display: flex; gap: 0.5rem; align-items: flex-start;
@@ -131,7 +125,7 @@ export default function ResetPassword() {
             <div className="rp-top">
               <Link className="ev-logo" to="/" style={{ color: '#fff' }}>
                 <span className="ev-logo-mark"><GraduationCap size={15} strokeWidth={2.25} /></span>
-                <span><em className="ev-logo-em">Elev</em>aid</span>
+                <span>Elevaid</span>
               </Link>
             </div>
 
