@@ -220,8 +220,8 @@ export default function Dashboard() {
         .eq('user_id', user.id);
       setOutcomes(new Map((outcomesData ?? []).map((o: ApplicationOutcome) => [o.scholarship_id, o])));
     } catch (err: any) {
+      console.error('Dashboard load error:', err);
       setLoadError(true);
-      toast({ variant: 'destructive', title: 'Error loading data', description: err.message });
     } finally {
       clearTimeout(slowTimer);
       setSlowLoad(false);
@@ -338,6 +338,9 @@ export default function Dashboard() {
   // window where a previous session's color could show through.
   const theme = getSchoolTheme(profile?.school);
 
+  // Nothing loaded: say so once, inline, instead of a $0 total and a toast.
+  const couldNotLoad = loadError && matched.length === 0;
+
   if (loading) {
     return (
       <div className="ev-reset ev-shell-light" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '1rem' }}>
@@ -355,7 +358,15 @@ export default function Dashboard() {
   // Every match has already cleared each stated criterion as a hard filter
   // (src/lib/eligibility.ts), so `pass` is the full requirement list.
   const renderProPrompt = (s: Scholarship) => {
-    if (isPro || promptForId !== s.id || dismissedPrompts.has(s.id)) return null;
+    if (isPro) {
+      return (
+        <div className="dc-pro-links">
+          <Link to={`/pro/resume/${s.id}${pv}`}>Check my resume</Link>
+          <Link to={`/pro?essayFor=${s.id}${pv ? '&preview=1' : ''}`}>Work on the essay</Link>
+        </div>
+      );
+    }
+    if (promptForId !== s.id || dismissedPrompts.has(s.id)) return null;
     return (
       <div className="dc-pro-prompt">
         <p>Applying to {s.name}? Pro can check your resume against what they're
@@ -382,11 +393,9 @@ export default function Dashboard() {
         key={s.id}
         className="ev-card-light dc"
       >
-        <div className="dc-top">
-          <div className="dc-name">{s.name}</div>
-          <div className="dc-amt">${s.award_amount?.toLocaleString()}{awardPeriodLabel(s)}</div>
-        </div>
+        <div className="dc-name">{s.name}</div>
         <div className="dc-provider">{s.provider}</div>
+        <div className="dc-amt">${s.award_amount?.toLocaleString()}{awardPeriodLabel(s)}</div>
         {(s.labels.length > 0 || s.service_obligation) && (
           <div className="dc-labels">
             {s.labels.map(l => <span key={l} className="dc-label">{l}</span>)}
@@ -469,7 +478,7 @@ export default function Dashboard() {
           background: #0A1628;
           border-radius: var(--ev-radius-lg); padding: 1.75rem 2rem; margin-bottom: 1.5rem;
         }
-        .reveal-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+        .reveal-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
         .reveal-school-tag { display: inline-flex; align-items: center; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: var(--ev-radius-full); background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.16); }
         .reveal-label { font-size: 0.65rem; color: var(--ev-text-faint); text-transform: uppercase; letter-spacing: 0.08em; }
         .reveal-amount { font-family: var(--ev-font-display); font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; color: #E8B84B; letter-spacing: -0.03em; line-height: 1; margin-bottom: 0.4rem; font-variant-numeric: tabular-nums; }
@@ -494,7 +503,7 @@ export default function Dashboard() {
         .dash-view-tabs { display: flex; gap: 0.4rem; margin-bottom: 1.25rem; }
         .dash-view-tab {
           background: none; border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-full);
-          padding: 0.45rem 1rem; font-size: 0.78rem; font-weight: 600; color: var(--ev-ink-faint);
+          padding: 0.45rem 1rem; min-height: 40px; font-size: 0.78rem; font-weight: 600; color: var(--ev-ink-faint);
           cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.4rem;
         }
         .dash-view-tab:hover { color: var(--ev-ink); }
@@ -506,10 +515,10 @@ export default function Dashboard() {
           padding: 1.25rem;
           display: flex; flex-direction: column;
         }
-        .dc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.3rem; gap: 0.75rem; }
+        .dc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
         .dc-name { font-size: 0.95rem; font-weight: 700; color: var(--ev-ink); line-height: 1.3; font-family: var(--ev-font-display); }
-        .dc-amt { font-size: 0.95rem; font-weight: 700; color: var(--ev-gold-600); font-family: var(--ev-font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .dc-provider { font-size: 0.78rem; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
+        .dc-amt { font-size: 0.95rem; font-weight: 700; color: var(--ev-gold-600); font-family: var(--ev-font-display); font-variant-numeric: tabular-nums; margin-bottom: 0.6rem; }
+        .dc-provider { font-size: 0.78rem; color: var(--ev-ink-faint); margin: 0.2rem 0 0.5rem; }
         .dc-labels { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
         .dc-label { font-size: 0.7rem; font-weight: 700; color: var(--ev-gold-600); background: var(--ev-gold-soft); padding: 0.15rem 0.55rem; border-radius: 99px; }
         .dc-tag { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.7rem; font-weight: 600; color: var(--ev-ink-faint); margin-bottom: 0.6rem; }
@@ -522,7 +531,7 @@ export default function Dashboard() {
         .dash-sort-btn {
           background: none; border: 1px solid var(--ev-border-light); border-radius: var(--ev-radius-full);
           padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 600; color: var(--ev-ink-faint);
-          cursor: pointer; transition: all 0.15s; min-height: 36px;
+          cursor: pointer; transition: all 0.15s; min-height: 40px;
         }
         .dash-sort-btn:hover { color: var(--ev-ink); }
         .dash-sort-btn.active { background: var(--ev-ink); border-color: var(--ev-ink); color: #fff; }
@@ -531,8 +540,8 @@ export default function Dashboard() {
         .dash-start-sub { font-size: 0.8rem; color: var(--ev-ink-faint); margin: 0 0 0.85rem; }
         .dc-req-toggle {
           display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%;
-          background: none; border: none; padding: 0; cursor: pointer; text-align: left;
-          font-size: 0.78rem; font-weight: 600; color: var(--ev-ink); margin-bottom: 0.5rem;
+          background: none; border: none; padding: 0.5rem 0; margin: -0.25rem 0 0; cursor: pointer; text-align: left;
+          font-size: 0.78rem; font-weight: 600; color: var(--ev-ink);
         }
         .dc-req-toggle svg { color: var(--ev-ink-faint); flex-shrink: 0; }
         .dc-reasons { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
@@ -545,16 +554,19 @@ export default function Dashboard() {
         .dc-note { display: flex; gap: 0.35rem; font-size: 0.7rem; color: var(--ev-ink-faint); line-height: 1.45; margin-bottom: 0.85rem; }
         .dc-note svg { flex-shrink: 0; margin-top: 0.1rem; }
         .dc-spacer { flex: 1; }
-        .dc .ev-btn { font-size: 0.78rem; }
+        .dc .ev-btn { font-size: 0.78rem; min-height: 44px; }
         .dc-mark-applied {
           margin-top: 0.5rem; background: none; border: 1px solid var(--ev-border-light);
-          border-radius: var(--ev-radius-md); padding: 0.55rem; font-size: 0.78rem; font-weight: 600;
+          border-radius: var(--ev-radius-md); padding: 0.55rem; min-height: 44px; font-size: 0.78rem; font-weight: 600;
           color: var(--ev-ink-faint); cursor: pointer; display: flex; align-items: center; justify-content: center;
           gap: 0.35rem; transition: all 0.15s; width: 100%;
         }
         .dc-mark-applied:hover:not(:disabled) { color: var(--ev-success); border-color: var(--ev-success-soft); background: var(--ev-success-soft); }
         .dc-mark-applied:disabled { opacity: 0.6; cursor: not-allowed; }
 
+        .dc-pro-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; margin-top: 0.25rem; }
+        .dc-pro-links a { display: inline-flex; align-items: center; min-height: 40px; font-size: 0.78rem; font-weight: 600; color: var(--ev-gold-600); text-decoration: none; }
+        .dc-pro-links a:hover { text-decoration: underline; }
         .dc-pro-prompt { margin-top: 0.75rem; padding: 0.85rem 1rem; border: 1px solid var(--ev-gold-border);
           background: var(--ev-gold-soft); border-radius: var(--ev-radius-md); font-size: 0.82rem; line-height: 1.5; color: var(--ev-ink); }
         .dc-pro-prompt p { margin: 0 0 0.5rem; }
@@ -572,7 +584,7 @@ export default function Dashboard() {
         .dc-unmark:hover:not(:disabled) { color: var(--ev-ink); }
         .dc-unmark:disabled { opacity: 0.6; cursor: not-allowed; }
 
-        .dc-outcome { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--ev-border-light); }
+        .dc-outcome { margin: 0 0 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ev-border-light); }
         .dc-outcome-q { font-size: 0.78rem; font-weight: 700; color: var(--ev-ink); font-family: var(--ev-font-display); margin-bottom: 0.5rem; }
         .dc-outcome-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
         .dc-outcome-btn {
@@ -592,7 +604,10 @@ export default function Dashboard() {
         .dc-outcome-done { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; color: var(--ev-ink); }
         .dc-outcome-done .amt { color: var(--ev-gold-600); font-variant-numeric: tabular-nums; }
 
-        .dash-empty { text-align: center; padding: 4rem 2rem; }
+        .dash-stale { font-size: 0.82rem; color: var(--ev-ink-muted); margin-bottom: 1rem; }
+        .dash-stale button { background: none; border: none; padding: 0.5rem 0.25rem; font: inherit; font-weight: 600; color: var(--ev-gold-600); cursor: pointer; }
+        .dash-empty { text-align: center; padding: 4rem 1rem; max-width: 460px; margin: 0 auto; }
+        .dash-empty .ev-btn { min-height: 44px; }
         .dash-empty h3 { font-family: var(--ev-font-display); font-size: 1.15rem; font-weight: 700; color: var(--ev-ink); margin-bottom: 0.5rem; }
         .dash-empty p { font-size: 0.85rem; color: var(--ev-ink-faint); margin-bottom: 1.5rem; }
 
@@ -610,16 +625,21 @@ export default function Dashboard() {
           .reveal-sub { font-size: 0.78rem; margin-bottom: 0.9rem; }
           .reveal-stats { gap: 1.5rem; }
           .rev-stat-n { font-size: 1.1rem; }
-          .dash-resume-cta { padding: 0.8rem 1rem; margin-bottom: 1rem; }
-          .dash-pro-prompt-card { flex-wrap: wrap; }
-          .dash-pro-prompt-card .dash-resume-cta-text { flex: 1 1 calc(100% - 3rem); }
+          .dash-resume-cta { padding: 0.7rem 1rem; margin-bottom: 0.75rem; }
+          .dash-pro-prompt-card { flex-wrap: wrap; padding-bottom: 0.25rem; }
+          .dash-resume-cta:not(.dash-pro-prompt-card) .dash-resume-cta-sub { display: none; }
+          .dash-pro-prompt-card { gap: 0.25rem 1rem; }
+          .dash-pro-prompt-card .dash-resume-cta-text { flex: 1 1 calc(100% - 4rem); }
+          .dash-pro-prompt-card .ev-btn { min-height: 44px; }
+          .dash-pro-prompt-card .ev-btn-outline-light { margin-left: calc(34px + 1rem); padding: 0; border: none; background: none; color: var(--ev-gold-600); }
           .dash-resume-cta-icon { width: 34px; height: 34px; }
           .dash-view-tabs { margin-bottom: 0.9rem; }
           .dash-section-label { margin-bottom: 0.75rem; }
           /* The bottom tab bar already has a Profile link on mobile, so the
              top nav's copy is redundant screen-width spent on small phones —
              drop it here rather than let the nav overflow. */
-          .dash-nav-profile-link { display: none; }
+          .dash-nav-profile-link, .dash-nav-long { display: none; }
+          .dash-nav-r .ev-btn { min-height: 40px; }
           .dash-tabbar {
             display: flex;
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
@@ -653,20 +673,20 @@ export default function Dashboard() {
           </Link>
           <div className="dash-nav-r">
             <Link className="ev-btn ev-btn-outline-light" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to={`/resume-review${pv}`}>
-              Resume review
+              <span>Resume<span className="dash-nav-long"> review</span></span>
             </Link>
             <Link className="ev-btn ev-btn-outline-light dash-nav-profile-link" style={{ padding: '0.4rem 0.85rem', fontSize: '0.78rem' }} to={`/profile${pv}`}>Profile</Link>
-            <button className="ev-btn ev-btn-ghost-light" style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }} onClick={handleSignOut}>Sign Out</button>
+            <button className="ev-btn ev-btn-ghost-light" style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }} onClick={handleSignOut}>Sign out</button>
           </div>
         </nav>
 
         <div className="dash-body">
-          <div className="reveal-banner" ref={bannerRef}>
+          {profile && (matched.length > 0 || applied.length > 0) && <div className="reveal-banner" ref={bannerRef}>
             <div className="reveal-head">
               <div className="reveal-label">Scholarships matched to your profile</div>
               {theme && <div className="reveal-school-tag">{theme.short}</div>}
               {foundingNumber && (
-                <div className="reveal-school-tag" style={{ marginLeft: theme ? '0.4rem' : 0, background: 'transparent', color: 'var(--ev-gold)', border: '1px solid var(--ev-gold-border)' }}>
+                <div className="reveal-school-tag" style={{ background: 'transparent', color: 'var(--ev-gold)', border: '1px solid var(--ev-gold-border)' }}>
                   Founding member {foundingNumber}
                 </div>
               )}
@@ -689,7 +709,7 @@ export default function Dashboard() {
                 <div className="rev-stat-l">Your GPA</div>
               </div>
             </div>
-          </div>
+          </div>}
 
           <Link to={`/resume-review${pv}`} className="dash-resume-cta">
             <div className="dash-resume-cta-icon"><FileText size={18} /></div>
@@ -725,9 +745,15 @@ export default function Dashboard() {
             </div>
           )}
 
+          {loadError && !couldNotLoad && (
+            <div className="dash-stale" role="alert">
+              Some of this may be out of date. <button type="button" onClick={() => loadData()}>Refresh</button>
+            </div>
+          )}
+
           <div className="dash-view-tabs">
             <button className={`dash-view-tab${view === 'matches' ? ' active' : ''}`} onClick={() => setView('matches')}>
-              Your Matches
+              Your matches
             </button>
             <button className={`dash-view-tab${view === 'applied' ? ' active' : ''}`} onClick={() => setView('applied')}>
               <CheckCircle2 size={13} /> Applied{applied.length > 0 ? ` (${applied.length})` : ''}
@@ -735,23 +761,29 @@ export default function Dashboard() {
           </div>
 
           {view === 'matches' ? (
-            matched.length === 0 && loadError ? (
+            couldNotLoad ? (
               <div className="dash-empty">
                 <h3>Couldn't load your matches</h3>
                 <p>Something went wrong reaching your scholarships. Your data is fine — try again.</p>
                 <button className="ev-btn ev-btn-dark" onClick={() => { setLoading(true); loadData(); }}>Retry</button>
               </div>
+            ) : !profile ? (
+              <div className="dash-empty">
+                <h3>Finish your profile</h3>
+                <p>Add your school, major, GPA and class year to see your matches.</p>
+                <Link to={`/profile-setup${pv}`} className="ev-btn ev-btn-dark">Set up my profile</Link>
+              </div>
             ) : matched.length === 0 ? (
               <div className="dash-empty">
                 <h3>No matches yet</h3>
                 <p>Try updating your profile — we add new scholarships regularly.</p>
-                <Link to={`/profile${pv}`}><button className="ev-btn ev-btn-dark">Update Profile</button></Link>
+                <Link to={`/profile${pv}`} className="ev-btn ev-btn-dark">Update profile</Link>
               </div>
             ) : openMatches.length === 0 ? (
               <div className="dash-empty">
                 <h3>You're all caught up</h3>
                 <p>You've applied to every scholarship you match with right now. Check the Applied tab, or check back — we add new scholarships regularly.</p>
-                <button className="ev-btn ev-btn-dark" onClick={() => setView('applied')}>View Applied</button>
+                <button className="ev-btn ev-btn-dark" onClick={() => setView('applied')}>View applied</button>
               </div>
             ) : (
               <>
@@ -810,7 +842,7 @@ export default function Dashboard() {
             <div className="dash-empty">
               <h3>No applications yet</h3>
               <p>When you mark a scholarship as applied, it'll show up here.</p>
-              <button className="ev-btn ev-btn-dark" onClick={() => setView('matches')}>View Matches</button>
+              <button className="ev-btn ev-btn-dark" onClick={() => setView('matches')}>View matches</button>
             </div>
           ) : (
             <>
@@ -826,8 +858,8 @@ export default function Dashboard() {
                       <div className="dc-applied-badge"><CheckCircle2 size={13} /> Applied</div>
                     </div>
                     <div className="dc-provider">{a.scholarship.provider}</div>
+                    <div className="dc-amt">${a.scholarship.award_amount?.toLocaleString()}{awardPeriodLabel(a.scholarship)}</div>
                     <div className="dc-trust">
-                      <div className="dc-trust-line" style={{ fontWeight: 700, color: 'var(--ev-gold-600)' }}>${a.scholarship.award_amount?.toLocaleString()}{awardPeriodLabel(a.scholarship)}</div>
                       <div className="dc-trust-line"><Calendar size={12} /> {formatDue(a.scholarship.deadline)}</div>
                       <div className="dc-trust-line"><CheckCircle2 size={12} /> Applied {formatShortDate(parseDate(a.appliedAt) ?? new Date(a.appliedAt))}</div>
                     </div>
