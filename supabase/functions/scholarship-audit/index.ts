@@ -35,7 +35,9 @@ const AGGREGATOR_DOMAINS = [
 ];
 
 // Verified provider portals (login-gated or CDN-fronted). Body inspection skipped.
-const TRUSTED_DOMAINS = ["scholarships.tmcf.org", "tmcf.org", "hbcuconnect.com", "www.hbcuconnect.com"];
+// opportunities.uncf.org: login-walled sponsor portal, allowed with disclosure (KJ-approved 2026-12-29).
+// Amount/deadline/eligibility must be verified on UNCF's public listing; cards must say an account is required.
+const TRUSTED_DOMAINS = ["scholarships.tmcf.org", "tmcf.org", "hbcuconnect.com", "www.hbcuconnect.com", "opportunities.uncf.org"];
 
 const NOT_OPEN_PHRASES = [
   "next cycle opens", "applications open in", "applications will open", "opening soon",
