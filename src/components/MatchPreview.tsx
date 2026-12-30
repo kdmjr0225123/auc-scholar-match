@@ -140,7 +140,7 @@ export default function MatchPreview({ onCreateAccount, initialSchool }: {
                     ${result.totalAmount.toLocaleString()}/yr
                   </div>
                   <p className="ev-teaser-count">
-                    in verified awards across an estimated {result.matchCount}{' '}
+                    in classified awards across an estimated {result.matchCount}{' '}
                     {result.matchCount === 1 ? 'scholarship' : 'scholarships'} you
                     appear to qualify for
                     {result.mayQualifyCount > 0

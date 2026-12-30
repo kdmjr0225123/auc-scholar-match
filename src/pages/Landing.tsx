@@ -145,7 +145,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 See which scholarships<br />you qualify for.
               </h1>
               <p className="ev-hero-sub">
-                {schoolPage?.heroSub ?? 'Elevaid checks verified scholarships against your school, GPA, and major, and shows which requirements you meet. It takes about two minutes, and it is free for AUC students.'}
+                {schoolPage?.heroSub ?? 'Elevaid checks classified scholarships against your school, GPA, and major, and shows which requirements you meet. It takes about two minutes, and it is free for AUC students.'}
               </p>
               <div className="ev-hero-cta-row">
                 <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
@@ -261,7 +261,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
             <div className="ev-split-grid">
               <div className="ev-split-card ev-split-free">
                 <div className="ev-split-label">Elevaid — free, always</div>
-                <p>Verified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, and application tracking are free for AUC students. Your data is not sold.</p>
+                <p>Classified scholarships you qualify for, with what each one requires, when it is due, and when we last checked the link. Matches, deadlines, and application tracking are free for AUC students. Your data is not sold.</p>
                 <ul>
                   <li><Check size={14} /> <span>Matches checked requirement by requirement</span></li>
                   <li><Check size={14} /> <span>Due dates and days left on your matches</span></li>
@@ -298,7 +298,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
                 <span role="columnheader">Big aggregators</span>
               </div>
               {[
-                ['Listings', 'Verified live, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
+                ['Listings', 'Classified and open, link-checked date shown on every match', 'Millions of listings, many expired or never eligible for you'],
                 ['Where Apply goes', 'Directly to the scholarship sponsor', 'Through layers of aggregator and lead-gen pages'],
                 ['Your data', 'Never sold, and never shared with colleges or marketers', 'Often shared with colleges and marketers'],
                 ['Matching', 'AUC-only: your school, GPA, and major checked requirement by requirement', 'Generic filters for every student everywhere'],
@@ -351,7 +351,7 @@ export default function Landing({ schoolPage }: { schoolPage?: SchoolPage }) {
 
         <div className="ev-cta-bottom">
           <h2>See your matches before{' '}<br />their deadlines pass.</h2>
-          <p>Create a free account, build your profile in about two minutes, and see every verified scholarship you qualify for.</p>
+          <p>Create a free account, build your profile in about two minutes, and see every classified scholarship you qualify for.</p>
           <button className="ev-btn ev-btn-primary ev-btn-lg" onClick={go}>
             <span>Create free account<span className="ev-hide-sm"> to see my matches</span></span> <ArrowRight size={15} />
           </button>
