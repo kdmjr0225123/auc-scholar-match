@@ -1,5 +1,5 @@
 // Single source for landing headline copy. The dollar total counts
-// amount-verified (classified) student awards only, so it always pairs
+// classified student awards only, so it always pairs
 // with classifiedCount. activeCount is a different, larger set and is
 // only ever labeled as active listings — never beside the total as if
 // the total covered all of them. Regression guard for the 59-vs-68
@@ -16,7 +16,7 @@ export const HERO_PROOF_FALLBACK =
 
 export function heroProof(stats: HeadlineStats | null): string {
   if (!stats || stats.totalPerYear <= 0) return HERO_PROOF_FALLBACK;
-  return `$${Math.round(stats.totalPerYear).toLocaleString()} in verified student awards open now across ${stats.classifiedCount} scholarships and paid summer programs · Free always for students`;
+  return `$${Math.round(stats.totalPerYear).toLocaleString()} in classified student awards open now across ${stats.classifiedCount} scholarships and paid summer programs · Free always for students`;
 }
 
 /** Null while loading — caller renders a skeleton, never a dash. */
@@ -26,8 +26,8 @@ export function statHeroValue(stats: HeadlineStats | null): string | null {
 }
 
 export function statHeroLabel(stats: HeadlineStats | null): string {
-  if (!stats) return 'Verified student awards open now, per year';
-  return `Verified student awards open now, per year · ${stats.classifiedCount} amount-verified`;
+  if (!stats) return 'Classified student awards open now, per year';
+  return `Classified student awards open now, per year · ${stats.classifiedCount} classified awards`;
 }
 
 /** Null while loading — caller renders a skeleton, never a dash. */
@@ -39,9 +39,9 @@ export function activeListingsValue(stats: HeadlineStats | null): string | null 
 export function activeListingsLabel(stats: HeadlineStats | null): string {
   if (!stats) return 'Active listings';
   if (stats.classifiedCount >= stats.activeCount) {
-    return 'Active listings, all amount-verified';
+    return 'Active listings, all classified';
   }
-  return `Active listings · ${stats.classifiedCount} amount-verified`;
+  return `Active listings · ${stats.classifiedCount} classified`;
 }
 
 /**

@@ -16,13 +16,13 @@ test("dollar total always pairs with classified count, never active", () => {
   assert.match(heroProof(stats), /\$335,303/);
   assert.match(heroProof(stats), /across 59 scholarships and paid summer programs/);
   assert.doesNotMatch(heroProof(stats), /68/);
-  assert.match(statHeroLabel(stats), /59 amount-verified/);
+  assert.match(statHeroLabel(stats), /59 classified awards/);
   assert.doesNotMatch(statHeroLabel(stats), /68/);
 });
 
-test("active count is labeled distinctly from the verified total", () => {
+test("active count is labeled distinctly from the classified total", () => {
   assert.equal(activeListingsValue(stats), "68");
-  assert.equal(activeListingsLabel(stats), "Active listings · 59 amount-verified");
+  assert.equal(activeListingsLabel(stats), "Active listings · 59 classified");
 });
 
 test("loading state yields null (skeleton), never a dash placeholder", () => {

@@ -59,7 +59,7 @@ function renderEmail(firstName: string, items: Row[], extra: number, unsubUrl: s
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff">
 <tr><td style="padding:0 0 20px"><span style="color:#E8B84B;font-weight:800;font-size:18px">Elevaid</span></td></tr>
 <tr><td style="padding:0 0 6px"><h1 style="margin:0;font-size:22px">${esc(firstName) || "Hi"}, ${total === 1 ? "a new scholarship matches you" : `${total} new scholarships match you`}</h1></td></tr>
-<tr><td style="padding:0 0 18px;color:rgba(255,255,255,.65);font-size:14px">Verified and open now. Added to your matches today.</td></tr>
+<tr><td style="padding:0 0 18px;color:rgba(255,255,255,.65);font-size:14px">Classified and open now. Added to your matches today.</td></tr>
 ${cards}
 <tr><td>${more}</td></tr>
 <tr><td style="padding:18px 0 0"><a href="https://elevaid.app/dashboard" style="display:block;background:#E8B84B;color:#0A1628;text-align:center;padding:14px;border-radius:10px;font-weight:700;text-decoration:none">View my matches</a></td></tr>
