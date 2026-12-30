@@ -11,6 +11,7 @@ import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
 import { parseGpa } from '@/lib/gpa';
 import { GpaInput } from '@/components/GpaInput';
+import { emailOptInFromMetadata, emailOptOutForChoice } from '@/lib/emailConsent';
 
 const SCHOOLS = Object.values(SCHOOL_THEME);
 
@@ -80,9 +81,13 @@ export default function ProfileSetup() {
         gpa,
       };
 
+      // Email consent captured at signup: only an explicit opt-in clears
+      // the existing email_opt_out the senders already respect. Emails
+      // stay off pending a mailing address; this stores the choice only.
+      const emailOptOut = emailOptOutForChoice(emailOptInFromMetadata(user.user_metadata));
       const { error: insertError } = await supabase
         .from('student_profiles')
-        .insert(profileData);
+        .insert({ ...profileData, email_opt_out: emailOptOut } as typeof profileData);
 
       if (insertError) {
         if (insertError.code === '23505') {

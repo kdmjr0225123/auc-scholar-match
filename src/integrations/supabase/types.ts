@@ -107,6 +107,7 @@ export type Database = {
         Row: {
           created_at: string | null
           email: string | null
+          email_opt_out: boolean
           first_name: string | null
           gpa: number
           graduation_year: number
@@ -121,6 +122,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           email?: string | null
+          email_opt_out?: boolean
           first_name?: string | null
           gpa: number
           graduation_year: number
@@ -135,6 +137,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           email?: string | null
+          email_opt_out?: boolean
           first_name?: string | null
           gpa?: number
           graduation_year?: number
