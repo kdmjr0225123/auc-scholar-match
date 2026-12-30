@@ -6,6 +6,7 @@ import '@/styles/elevaid.css';
 import { GraduationCap, User, ClipboardList, Star, ArrowRight, AlertCircle, MailCheck } from 'lucide-react';
 import LegalFooter from '@/components/LegalFooter';
 import { track } from '@/lib/analytics';
+import { EMAIL_CONSENT_QUESTION, emailConsentChoice } from '@/lib/emailConsent';
 
 type Mode = 'signup' | 'signin';
 
@@ -35,6 +36,7 @@ export default function Auth() {
   const [mode, setMode] = useState<Mode>(searchParams.get('mode') === 'signin' ? 'signin' : 'signup');
   const [loading, setLoading] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [emailOptIn, setEmailOptIn] = useState(false);
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const [forgot, setForgot] = useState<{ open: boolean; email: string; loading: boolean; sent: boolean; error: string | null }>(
     { open: false, email: '', loading: false, sent: false, error: null },
@@ -121,7 +123,7 @@ export default function Auth() {
         const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
-          options: { data: { first_name: form.firstName, last_name: form.lastName } }
+          options: { data: { first_name: form.firstName, last_name: form.lastName, ...emailConsentChoice(emailOptIn) } }
         });
         if (error) throw error;
         if (data.user) {
@@ -256,6 +258,17 @@ export default function Auth() {
                   required
                 />
                 <span>I confirm I am at least 13 years old.</span>
+              </label>
+            )}
+            {mode === 'signup' && (
+              <label htmlFor="email-opt-in" className="auth-check">
+                <input
+                  id="email-opt-in"
+                  type="checkbox"
+                  checked={emailOptIn}
+                  onChange={e => setEmailOptIn(e.target.checked)}
+                />
+                <span>{EMAIL_CONSENT_QUESTION} Optional — change it anytime in your profile.</span>
               </label>
             )}
             <button type="submit" className="ev-btn ev-btn-primary ev-btn-block auth-submit" disabled={loading} >

@@ -11,6 +11,7 @@ import { track } from '@/lib/analytics';
 import { previewSuffix } from '@/lib/preview';
 import { formatGpa, parseGpa } from '@/lib/gpa';
 import { GpaInput } from '@/components/GpaInput';
+import { EMAIL_CONSENT_QUESTION, emailConsentChoice } from '@/lib/emailConsent';
 
 const RESUME_MAX_BYTES = 8 * 1024 * 1024; // 8MB
 const RESUME_ACCEPT_EXT = ['pdf', 'doc', 'docx'];
@@ -36,6 +37,7 @@ export default function Profile() {
     first_name: '', last_name: '', school: '', major: '', graduation_year: '', gpa: '',
   });
   const [resumePath, setResumePath] = useState<string | null>(null);
+  const [emailOptIn, setEmailOptIn] = useState(false);
   const [resumeBusy, setResumeBusy] = useState(false);
   const resumeInputRef = useRef<HTMLInputElement>(null);
 
@@ -58,6 +60,7 @@ export default function Profile() {
         });
         setSavedMajor(data.major || '');
         setResumePath(data.resume_url || null);
+        setEmailOptIn(data.email_opt_out === false);
       }
       if (error) console.error('Error fetching profile:', error);
       setLoading(false);
@@ -163,9 +166,12 @@ export default function Profile() {
           major: form.major,
           graduation_year: parseInt(form.graduation_year),
           gpa,
+          email_opt_out: !emailOptIn,
         })
         .eq('user_id', user.id);
       if (error) throw error;
+      // Record the consent choice + timestamp on the auth user too.
+      await supabase.auth.updateUser({ data: emailConsentChoice(emailOptIn) });
       track('profile_updated', { school: form.school });
       toast({ title: 'Profile updated', description: 'Your matches have been refreshed.' });
       window.location.href = `/dashboard${pv}`;
@@ -358,6 +364,24 @@ export default function Profile() {
           <div className="pr-section">
             <div className="ev-label">GPA</div>
             <GpaInput id="p-gpa" value={form.gpa} onChange={gpa => setForm(f => ({ ...f, gpa }))} />
+          </div>
+
+          <hr className="ev-divider-dark" />
+
+          <div className="pr-section">
+            <div className="ev-label">Email</div>
+            <label htmlFor="p-email-opt-in" className="auth-check" style={{ marginTop: 0 }}>
+              <input
+                id="p-email-opt-in"
+                type="checkbox"
+                checked={emailOptIn}
+                onChange={e => setEmailOptIn(e.target.checked)}
+              />
+              <span>{EMAIL_CONSENT_QUESTION}</span>
+            </label>
+            <div className="pr-resume-hint">
+              Off unless you turn it on. Save to apply your choice.
+            </div>
           </div>
 
           <hr className="ev-divider-dark" />
