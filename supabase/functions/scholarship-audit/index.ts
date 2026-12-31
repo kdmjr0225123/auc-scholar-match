@@ -550,7 +550,7 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
   return { outcome: "held" as const, criteria };
 }
 
-// Starts no new batch after stopAt; the caller logs whatever was not reached.
+// Starts no new row after stopAt; the caller logs whatever was not reached.
 function runPool<T, R>(items: T[], stopAt: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   return takeWithinBudget(items, CONCURRENCY, () => Date.now() < stopAt, fn);
 }

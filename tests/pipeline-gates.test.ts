@@ -80,10 +80,31 @@ test("takedown link_status is always a value the database accepts", () => {
   for (const v of [malware, dead, expired]) assert.ok(allowed.includes(v));
 });
 
-test("audit stops starting batches when time runs out and keeps finished results", async () => {
-  let batches = 0;
-  const done = await takeWithinBudget([1, 2, 3, 4, 5, 6], 2, () => batches++ < 2, async (n) => n * 10);
+test("a run out of time starts nothing new and keeps what finished", async () => {
+  let checks = 0;
+  const done = await takeWithinBudget([1, 2, 3, 4, 5, 6], 2, () => checks++ < 4, async (n) => n * 10);
   assert.deepEqual(done, [10, 20, 30, 40]);
+});
+
+test("one slow row does not hold up the rows behind it", async () => {
+  // 2026-12-30 and 12-31: one AI call per batch of 5 used up the budget and the
+  // same 7 staged rows were skipped both days.
+  let release = () => {};
+  const slow = new Promise<void>((r) => { release = r; });
+  const started: number[] = [];
+  let running = 0, peak = 0;
+  const run = takeWithinBudget([1, 2, 3, 4, 5, 6], 2, () => true, async (n) => {
+    started.push(n);
+    peak = Math.max(peak, ++running);
+    if (n === 1) await slow; else await Promise.resolve();
+    running--;
+    return n * 10;
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(started, [1, 2, 3, 4, 5, 6]);
+  release();
+  assert.deepEqual(await run, [10, 20, 30, 40, 50, 60]);
+  assert.equal(peak, 2);
 });
 
 test("audit order: past deadline, never checked, then oldest check", () => {

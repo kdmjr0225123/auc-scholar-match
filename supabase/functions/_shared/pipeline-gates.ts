@@ -98,17 +98,27 @@ export function failedLinkStatus(link: { url_resolves: LinkCheck; no_malware: Li
   return malware || !link.url_resolves.pass ? "broken" : "ok";
 }
 
-/** Runs fn over items in batches, starting no new batch once hasTime() is false. */
+/**
+ * Runs fn over items, at most `limit` at a time, starting nothing new once
+ * hasTime() is false. Each slot takes the next item as soon as it is free, so
+ * one slow item (an AI call waiting on a rate limit) can't hold up the rest.
+ * Returns the finished results in input order.
+ */
 export async function takeWithinBudget<T, R>(
   items: T[],
-  batchSize: number,
+  limit: number,
   hasTime: () => boolean,
   fn: (item: T) => Promise<R>,
 ): Promise<R[]> {
   const out: R[] = [];
-  for (let i = 0; i < items.length && hasTime(); i += batchSize) {
-    out.push(...await Promise.all(items.slice(i, i + batchSize).map(fn)));
-  }
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length && hasTime()) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
 }
 
