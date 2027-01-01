@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
 import { classifyAward, AWARD_PROMPT, type AwardClassification } from "../_shared/ingest-award.ts";
-import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, failedLinkStatus, takeWithinBudget, byAuditPriority, holdExpired } from "../_shared/pipeline-gates.ts";
+import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, confirmGone, failedLinkStatus, takeWithinBudget, byAuditPriority, holdExpired } from "../_shared/pipeline-gates.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
 // rows (deactivate on failure). Live rows are never deleted: deactivation keeps
@@ -16,6 +16,7 @@ const MIN_RUNWAY_DAYS = 7; // new listings need at least a week of runway to be 
 const HOLD_EXPIRY_AUDITS = 14; // held rows still unresolved after this many completed audits are expired
 const MIN_DESC_LEN = 40;
 const FETCH_TIMEOUT = 12000;
+const GONE_RECHECK_MS = 15_000; // a 404 must repeat after this wait before it counts
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const AI_MAX_ATTEMPTS = 4;
@@ -185,7 +186,7 @@ function testMatchesSomeStudent(eligibleSchools: string[], eligibleMajors: strin
 }
 
 type LinkTests = { url_present: CriterionResult; not_aggregator: CriterionResult; url_resolves: CriterionResult; no_redirect: CriterionResult; no_captcha: CriterionResult; no_malware: CriterionResult };
-type LinkResult = { tests: LinkTests; pageText: string };
+type LinkResult = { tests: LinkTests; pageText: string; gone?: boolean };
 
 function htmlToText(html: string): string {
   return html
@@ -199,8 +200,7 @@ function htmlToText(html: string): string {
 }
 
 async function testLink(url: string | null): Promise<LinkResult> {
-  const r = await testLinkInner(url);
-  return r;
+  return await confirmGone(() => testLinkInner(url), GONE_RECHECK_MS);
 }
 
 async function testLinkInner(url: string | null): Promise<LinkResult> {
@@ -220,7 +220,7 @@ async function testLinkInner(url: string | null): Promise<LinkResult> {
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
   try {
     const res = await fetch(url, { method: "GET", redirect: "follow", signal: controller.signal, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 ElevaidAudit/1.1" } });
-    if (res.status >= 400) return { tests: { url_present, not_aggregator, url_resolves: isInconclusiveStatus(res.status) ? (res.status === 401 || res.status === 403 ? hold : holdTransient)(`URL returns HTTP ${res.status} -- blocked or temporary, not proof the page is gone`) : fail(`URL returns HTTP ${res.status}`), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "" };
+    if (res.status >= 400) return { tests: { url_present, not_aggregator, url_resolves: isInconclusiveStatus(res.status) ? (res.status === 401 || res.status === 403 ? hold : holdTransient)(`URL returns HTTP ${res.status} -- blocked or temporary, not proof the page is gone`) : fail(`URL returns HTTP ${res.status}`), no_redirect: skipped, no_captcha: skipped, no_malware: skipped }, pageText: "", gone: !isInconclusiveStatus(res.status) };
 
     let finalHost = host, finalPath = "", origPath = "/";
     try { const p = new URL(res.url || url); finalHost = p.hostname; finalPath = p.pathname; } catch { /* keep defaults */ }
