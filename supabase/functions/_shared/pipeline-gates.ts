@@ -86,6 +86,21 @@ export function isInconclusiveStatus(status: number): boolean {
   return status === 401 || status === 403 || status === 408 || status === 429 || status >= 500;
 }
 
+/**
+ * Runs a link check, and runs it once more after waitMs if the first answer was
+ * "gone". The second answer stands: a page that is really gone still fails, a
+ * sponsor site that hiccuped once does not cost students an open award.
+ */
+export async function confirmGone<T extends { gone?: boolean }>(
+  check: () => Promise<T>,
+  waitMs: number,
+): Promise<T> {
+  const first = await check();
+  if (!first.gone) return first;
+  await new Promise((r) => setTimeout(r, waitMs));
+  return await check();
+}
+
 type LinkCheck = { pass: boolean; reason: string };
 
 /**

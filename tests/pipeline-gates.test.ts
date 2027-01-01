@@ -11,6 +11,7 @@ import {
   isInconclusiveStatus,
   failedLinkStatus,
   takeWithinBudget,
+  confirmGone,
   byAuditPriority,
   holdExpired,
 } from "../supabase/functions/_shared/pipeline-gates.ts";
@@ -124,4 +125,17 @@ test("held rows expire by completed audits, so an outage does not age them", () 
   assert.ok(!holdExpired("2026-12-01T10:50:00Z", audits.slice(5), 14)); // 5 days down
   assert.ok(!holdExpired("2026-12-10T10:50:00Z", audits, 14));
   assert.ok(!holdExpired(null, audits, 14));
+});
+
+test("a 404 only counts when it repeats", async () => {
+  // 2027-01-01: vtol.org returned one 404 and an open $6,000 award was taken down.
+  const run = async (...answers: { gone?: boolean; id: string }[]) => {
+    let calls = 0;
+    const result = await confirmGone(async () => answers[calls++], 1);
+    return [result.id, calls];
+  };
+  assert.deepEqual(await run({ id: "404", gone: true }, { id: "200" }), ["200", 2]);
+  assert.deepEqual(await run({ id: "404", gone: true }, { id: "404 again", gone: true }), ["404 again", 2]);
+  assert.deepEqual(await run({ id: "200" }), ["200", 1]);
+  assert.deepEqual(await run({ id: "403", gone: false }), ["403", 1]);
 });
