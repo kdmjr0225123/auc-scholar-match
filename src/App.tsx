@@ -14,6 +14,7 @@ import Dashboard from "./pages/Dashboard";
 import ResumeReview from "./pages/ResumeReview";
 import Admin from "./pages/Admin";
 import Invite from "./pages/Invite";
+import Start from "./pages/Start";
 import ProHub from "./pages/pro/ProHub";
 import ResumeStrengthen from "./pages/pro/ResumeStrengthen";
 import EssayWorkspace from "./pages/pro/EssayWorkspace";
@@ -71,6 +72,8 @@ const App = () => (
               <Route path="/morris-brown" element={<SchoolLandingRoute slug="morris-brown" />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/invite/:code" element={<Invite />} />
+              {/* QR codes on flyers and posts point here, so this path must keep working. */}
+              <Route path="/start" element={<Start />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               {/* Public on purpose: a recovery session must reach this form
