@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AppRole } from '@/types/database';
 import { resetAnalytics } from '@/lib/analytics';
+import { isSameAccount } from '@/lib/sameAccount';
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -19,49 +20,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<AppRole | null>(null);
+  // The account whose role is loaded or loading, readable from the auth callback.
+  const accountRef = useRef<User | null>(null);
   const isOwner = Boolean(user?.email && import.meta.env.VITE_OWNER_EMAIL &&
     user.email.toLowerCase() === import.meta.env.VITE_OWNER_EMAIL.toLowerCase());
-  const fetchUserRole = async (userId: string) => {
+  const fetchUserRole = async (account: User) => {
+    let role: AppRole = 'user';
     try {
       const { data, error } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('user_id', userId)
+        .eq('user_id', account.id)
         .maybeSingle();
-      if (!error && data) {
-        setUserRole(data.role as AppRole);
-      } else {
-        setUserRole('user');
-      }
+      if (!error && data) role = data.role as AppRole;
     } catch {
-      setUserRole('user');
-    } finally {
-      setLoading(false);
+      // Keep the least-privileged role.
     }
+    // Signed out or switched accounts while this was loading: not our answer.
+    if (accountRef.current !== account) return;
+    setUserRole(role);
+    setLoading(false);
   };
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const applySession = (session: Session | null) => {
       setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) void fetchUserRole(session.user.id);
-      else {
-        setUserRole(null);
+      const next = session?.user ?? null;
+      // Repeat events keep the same user object and never show the loading
+      // state, so open pages stay mounted with their unsaved text.
+      if (isSameAccount(accountRef.current, next)) return;
+      accountRef.current = next;
+      setUser(next);
+      setUserRole(null);
+      if (next) {
+        setLoading(true);
+        // Deferred: supabase calls inside the auth callback can deadlock.
+        setTimeout(() => { void fetchUserRole(next); }, 0);
+      } else {
         setLoading(false);
       }
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setLoading(true);
-          setTimeout(() => { void fetchUserRole(session.user.id); }, 0);
-        } else {
-          setUserRole(null);
-          setLoading(false);
-        }
-      }
-    );
+    };
+    supabase.auth.getSession().then(({ data: { session } }) => applySession(session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
     return () => subscription.unsubscribe();
   }, []);
   const signUp = async (email: string, password: string) => {
@@ -95,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Storage unavailable (private mode etc.) — local state below still clears.
     }
+    accountRef.current = null;
     setUser(null);
     setSession(null);
     setUserRole(null);
