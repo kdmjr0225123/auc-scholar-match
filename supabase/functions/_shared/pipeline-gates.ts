@@ -153,3 +153,22 @@ export function holdExpired(createdAt: string | null | undefined, completedAudit
   if (Number.isNaN(created)) return false;
   return completedAudits.filter((t) => new Date(t).getTime() > created).length >= maxAudits;
 }
+
+/** Hold reason for a real award whose application window has not started. */
+export const NOT_OPEN_HOLD = "page suggests applications are not open";
+
+/**
+ * True when a held row is only waiting for applications to open and has a
+ * deadline still ahead. Such a row must not expire: the inventory monitor skips
+ * anything already in staging, so an expired row never comes back. It stays
+ * held, never published, and the deadline check rejects it once time runs out.
+ */
+export function waitingToOpen(
+  deadline: string | null | undefined,
+  criteria: Record<string, { pass: boolean; reason: string }>,
+  now: Date = new Date(),
+): boolean {
+  if (!deadline || !(new Date(deadline).getTime() > now.getTime())) return false;
+  const failing = Object.values(criteria).filter((c) => !c.pass && !c.reason.startsWith("Skipped"));
+  return failing.length === 1 && failing[0].reason.startsWith(`AI run-through flagged for review: ${NOT_OPEN_HOLD}.`);
+}
