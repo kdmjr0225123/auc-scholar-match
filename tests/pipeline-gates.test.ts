@@ -12,6 +12,7 @@ import {
   failedLinkStatus,
   takeWithinBudget,
   confirmGone,
+  waitingToOpen,
   byAuditPriority,
   holdExpired,
 } from "../supabase/functions/_shared/pipeline-gates.ts";
@@ -138,4 +139,18 @@ test("a 404 only counts when it repeats", async () => {
   assert.deepEqual(await run({ id: "404", gone: true }, { id: "404 again", gone: true }), ["404 again", 2]);
   assert.deepEqual(await run({ id: "200" }), ["200", 1]);
   assert.deepEqual(await run({ id: "403", gone: false }), ["403", 1]);
+});
+
+test("a held award that has not opened yet does not expire", () => {
+  // NSA Foundation 2027: staged Dec 29, opens Jan 15, would have expired Jan 12.
+  const now = new Date("2027-01-12T11:30:00Z");
+  const ok = { pass: true, reason: "ok" };
+  const notOpen = { pass: false, reason: "AI run-through flagged for review: page suggests applications are not open. Awards for accounting majors." };
+  assert.ok(waitingToOpen("2027-05-01", { name: ok, ai_run_through: notOpen }, now));
+  // No deadline, past deadline, or any other problem: the normal expiry applies.
+  assert.ok(!waitingToOpen(null, { ai_run_through: notOpen }, now));
+  assert.ok(!waitingToOpen("2027-01-01", { ai_run_through: notOpen }, now));
+  assert.ok(!waitingToOpen("2027-05-01", { ai_run_through: notOpen, amount: { pass: false, reason: "Missing amount" } }, now));
+  assert.ok(!waitingToOpen("2027-05-01", { ai_run_through: { pass: false, reason: "AI run-through flagged for review: page suggests applications are not open, sponsor looks like a marketing/SEO scholarship. x" } }, now));
+  assert.ok(!waitingToOpen("2027-05-01", { name: ok }, now));
 });

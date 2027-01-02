@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { classifyEligibility, ELIGIBILITY_PROMPT, type IngestClassification } from "../_shared/ingest-eligibility.ts";
 import { classifyAward, AWARD_PROMPT, type AwardClassification } from "../_shared/ingest-award.ts";
-import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, confirmGone, failedLinkStatus, takeWithinBudget, byAuditPriority, holdExpired } from "../_shared/pipeline-gates.ts";
+import { testCoverage, isDuplicateScholarship, isInconclusiveStatus, confirmGone, failedLinkStatus, takeWithinBudget, byAuditPriority, holdExpired, waitingToOpen, NOT_OPEN_HOLD } from "../_shared/pipeline-gates.ts";
 
 // Pipeline v1 gate. Runs on staged rows (promote / hold / reject) and on live
 // rows (deactivate on failure). Live rows are never deleted: deactivation keeps
@@ -371,7 +371,7 @@ async function aiReview(row: { name: string; provider: string; amount: unknown; 
     const severeFlags = (v.red_flags ?? []).filter((f) => /fee to apply|application fee|ssn|social security|bank (account|info)|password|run a command|run dialog|powershell|malware/i.test(f));
     if (severeFlags.length) rejectReasons.push(`red flags: ${severeFlags.join("; ")}`);
     if (v.is_scholarship_page !== true) holdReasons.push("page may not be this scholarship's own page");
-    if (v.open_now === "no") holdReasons.push("page suggests applications are not open");
+    if (v.open_now === "no") holdReasons.push(NOT_OPEN_HOLD);
     if (v.sponsor_type === "marketing_seo") holdReasons.push("sponsor looks like a marketing/SEO scholarship");
     const summary = (v.summary ?? "").trim();
     if (rejectReasons.length) return { result: fail(`AI run-through: ${rejectReasons.join(", ")}. ${summary}`.trim()), verdict: v };
@@ -542,7 +542,7 @@ async function auditStaged(s: Record<string, unknown>, students: Record<string, 
   // unless it is still unresolved after HOLD_EXPIRY_AUDITS completed audits.
   // Days the audit was down do not count against a row.
   const transient = Object.values(criteria).some((c) => c.transient);
-  if (!transient && holdExpired(s.created_at as string | null, completedAudits, HOLD_EXPIRY_AUDITS)) {
+  if (!transient && !waitingToOpen(s.deadline as string | null, criteria) && holdExpired(s.created_at as string | null, completedAudits, HOLD_EXPIRY_AUDITS)) {
     await supabase.from("scholarship_staging").update({ status: "expired", audit_passed: false, audit_ran_at: now, audit_criteria: criteria, audit_failure: `EXPIRED after ${HOLD_EXPIRY_AUDITS} audits unresolved: ${failures || "run-through did not complete"}` }).eq("id", s.id);
     return { outcome: "expired" as const, criteria };
   }
